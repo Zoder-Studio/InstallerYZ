@@ -1,0 +1,62 @@
+# Built application files
+*.apk
+*.aab
+
+# Kotlin
+*.class
+
+# Gradle
+.gradle/
+build/
+out/
+
+# Local configuration file (sensitive path information)
+local.properties
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+*.iws
+
+# Keystore files
+*.keystore
+*.jks
+*.keystore.b64
+
+# Secrets and credentials
+*.secret
+*.env
+secrets/
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Logs
+*.log
+build/logs/
+
+# Temporary files
+*.tmp
+*.temp
+
+# CMake
+.cxx/
+.cmake/
+
+# Android NDK
+.externalNativeBuild/
+
+# Fastlane
+fastlane/report.xml
+fastlane/Preview.html
+fastlane/screenshots
+
+# Code coverage
+coverage/
+jacocoTestReport/
