@@ -29,6 +29,11 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          api-level: 35
+          target: android-35
+          build-tools: 35.0.0
+          platforms: android-35
 
       - name: Configure Gradle
         run: |
@@ -104,6 +109,11 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          api-level: 35
+          target: android-35
+          build-tools: 35.0.0
+          platforms: android-35
 
       - name: Configure Gradle
         run: |
@@ -128,7 +138,6 @@ jobs:
           if [ -f "$APK_PATH" ]; then
             echo "Universal APK found: $APK_PATH"
             ls -la "$APK_PATH"
-            # Verify ABI contents
             mkdir -p /tmp/universal_release_check
             cd /tmp/universal_release_check
             unzip -o "${APK_PATH}" -d . > /dev/null 2>&1 || true
