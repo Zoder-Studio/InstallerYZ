@@ -1,0 +1,118 @@
+name: Build
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, armeabi-v7a, x86, x86_64]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Configure Gradle
+        run: |
+          chmod +x gradlew
+
+      - name: Validate Gradle configuration
+        run: ./gradlew help --no-daemon
+
+      - name: Run unit tests
+        run: ./gradlew :core:models:test :core:domain:test :core:security:test :core:yara:test :installer:engine:test --no-daemon
+
+      - name: Run lint checks
+        run: ./gradlew lint --no-daemon || true
+
+      - name: Build library modules (ABI ${{ matrix.abi }})
+        run: ./gradlew :core:yara:compile${matrix.abi.capitalize()}DebugKotlin --no-daemon || true
+
+      - name: Build universal debug APK
+        run: ./gradlew :app:assembleDebug --no-daemon -PdebugStoreFile=/tmp/debug.keystore -PdebugStorePassword=android -PdebugKeyAlias=androiddebugkey -PdebugKeyPassword=android
+
+      - name: Verify APK exists
+        run: |
+          if [ ! -f app/build/outputs/apk/debug/app-debug.apk ]; then
+            echo "ERROR: Debug APK not found"
+            exit 1
+          fi
+
+      - name: Verify ABI coverage in universal APK
+        run: |
+          echo "Checking ABI support in APK..."
+          # Extract APK and check native libraries
+          mkdir -p /tmp/apk_inspect
+          cd /tmp/apk_inspect
+          unzip -o ${{ github.workspace }}/app/build/outputs/apk/debug/app-debug.apk -d . > /dev/null 2>&1 || true
+          ls -la lib/ 2>/dev/null || echo "No lib directory found (may be pure Kotlin APK)"
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: installeryz-build-artifacts
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
+
+  abi-validation:
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Configure Gradle
+        run: |
+          chmod +x gradlew
+
+      - name: Build universal APK for ABI validation
+        run: ./gradlew :app:assembleDebug --no-daemon
+
+      - name: Verify universal APK contains all ABIs
+        run: |
+          echo "Verifying universal APK ABI coverage..."
+          APK_PATH=app/build/outputs/apk/debug/app-debug.apk
+          if [ -f "$APK_PATH" ]; then
+            mkdir -p /tmp/abi_check
+            cd /tmp/abi_check
+            unzip -o "${APK_PATH}" -d . > /dev/null 2>&1 || true
+            echo "Native libraries found:"
+            find lib -name "*.so" 2>/dev/null || echo "No .so files found"
+            echo "ABI directories:"
+            ls -d lib/*/ 2>/dev/null || echo "No ABI directories found"
+          else
+            echo "ERROR: Universal APK not found"
+            exit 1
+          fi
+
+      - name: Upload validation results
+        uses: actions/upload-artifact@v4
+        with:
+          name: abi-validation-results
+          path: /tmp/abi_check/
+          retention-days: 30

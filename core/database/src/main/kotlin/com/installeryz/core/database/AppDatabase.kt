@@ -1,0 +1,523 @@
+package com.installeryz.core.database
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+
+import com.installeryz.core.models.*
+
+class AppDatabase private constructor(
+    private val context: Context,
+    private val helper: SQLiteOpenHelper
+) {
+    private var _installedAppDao: InstalledAppDao? = null
+    private var _installationHistoryDao: InstallationHistoryDao? = null
+    private var _malwareScanDao: MalwareScanDao? = null
+    private var _yaraRuleSetDao: YaraRuleSetDao? = null
+    private var _threatIntelligenceDao: ThreatIntelligenceDao? = null
+
+    fun installedAppDao(): InstalledAppDao {
+        _installedAppDao ?: run { _installedAppDao = InstalledAppDaoImpl(helper.writableDatabase) }
+        return _installedAppDao!!
+    }
+
+    fun installationHistoryDao(): InstallationHistoryDao {
+        _installationHistoryDao ?: run { _installationHistoryDao = InstallationHistoryDaoImpl(helper.writableDatabase) }
+        return _installationHistoryDao!!
+    }
+
+    fun malwareScanDao(): MalwareScanDao {
+        _malwareScanDao ?: run { _malwareScanDao = MalwareScanDaoImpl(helper.writableDatabase) }
+        return _malwareScanDao!!
+    }
+
+    fun yaraRuleSetDao(): YaraRuleSetDao {
+        _yaraRuleSetDao ?: run { _yaraRuleSetDao = YaraRuleSetDaoImpl(helper.writableDatabase) }
+        return _yaraRuleSetDao!!
+    }
+
+    fun threatIntelligenceDao(): ThreatIntelligenceDao {
+        _threatIntelligenceDao ?: run { _threatIntelligenceDao = ThreatIntelligenceDaoImpl(helper.writableDatabase) }
+        return _threatIntelligenceDao!!
+    }
+
+    fun appHistoryEventDao(): AppHistoryEventDao {
+        _appHistoryEventDao ?: run { _appHistoryEventDao = AppHistoryEventDaoImpl(helper.writableDatabase) }
+        return _appHistoryEventDao!!
+    }
+
+    companion object {
+        @Volatile private var INSTANCE: AppDatabase? = null
+        @Volatile private var _appHistoryEventDao: AppHistoryEventDao? = null
+
+        fun getDatabase(context: Context): AppDatabase {
+            return INSTANCE ?: synchronized(this) {
+                val helper = AppDatabaseOpenHelper(context.applicationContext)
+                val instance = AppDatabase(context.applicationContext, helper)
+                INSTANCE = instance
+                instance
+            }
+        }
+    }
+}
+
+private class AppDatabaseOpenHelper(context: Context) :
+    SQLiteOpenHelper(context, "installeryz.db", null, 2) {
+
+    override fun onCreate(db: SQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS installed_apps (
+                packageName TEXT PRIMARY KEY,
+                versionCode INTEGER NOT NULL,
+                versionName TEXT,
+                appName TEXT,
+                iconData BLOB,
+                isSystemApp INTEGER NOT NULL DEFAULT 0,
+                installTimeMillis INTEGER NOT NULL,
+                updateTimeMillis INTEGER NOT NULL,
+                is_hidden INTEGER NOT NULL DEFAULT 0
+            )
+        """.trimIndent())
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS installation_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                package_name TEXT,
+                provider_id TEXT NOT NULL,
+                succeeded INTEGER NOT NULL DEFAULT 0,
+                cancelled INTEGER NOT NULL DEFAULT 0,
+                error_message TEXT,
+                completed_at_millis INTEGER NOT NULL,
+                source_uri TEXT
+            )
+        """.trimIndent())
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS malware_scans (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                package_name TEXT,
+                sha256_hash TEXT,
+                scan_timestamp_millis INTEGER NOT NULL,
+                is_blocked INTEGER NOT NULL DEFAULT 0,
+                requires_confirmation INTEGER NOT NULL DEFAULT 0,
+                critical_count INTEGER NOT NULL DEFAULT 0,
+                high_count INTEGER NOT NULL DEFAULT 0,
+                medium_count INTEGER NOT NULL DEFAULT 0,
+                low_count INTEGER NOT NULL DEFAULT 0,
+                info_count INTEGER NOT NULL DEFAULT 0,
+                report_json TEXT NOT NULL
+            )
+        """.trimIndent())
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS malware_detections (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                scan_id INTEGER NOT NULL,
+                source TEXT NOT NULL,
+                severity TEXT NOT NULL,
+                title TEXT NOT NULL,
+                description TEXT,
+                rule_id TEXT,
+                detection_timestamp_millis INTEGER NOT NULL
+            )
+        """.trimIndent())
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS yara_rule_sets (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                version TEXT NOT NULL,
+                sha256_algorithm TEXT NOT NULL,
+                sha256_value TEXT NOT NULL,
+                compiled_checksum TEXT,
+                is_last_known_good INTEGER NOT NULL DEFAULT 0,
+                is_active INTEGER NOT NULL DEFAULT 0,
+                created_at_millis INTEGER NOT NULL,
+                source_url TEXT
+            )
+        """.trimIndent())
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS threat_intelligence_cache (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                hash_algorithm TEXT NOT NULL,
+                hash_value TEXT NOT NULL,
+                provider TEXT NOT NULL,
+                response_json TEXT NOT NULL,
+                cached_at_millis INTEGER NOT NULL,
+                expires_at_millis INTEGER NOT NULL,
+                UNIQUE(hash_algorithm, hash_value)
+            )
+        """.trimIndent())
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS app_history_events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                package_name TEXT NOT NULL,
+                package_label TEXT,
+                event_type TEXT NOT NULL,
+                details TEXT,
+                timestamp_millis INTEGER NOT NULL
+            )
+        """.trimIndent())
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_malware_scans_package ON malware_scans(package_name)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_malware_scans_sha ON malware_scans(sha256_hash)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_malware_detections_scan ON malware_detections(scan_id)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_yara_active ON yara_rule_sets(is_active) WHERE is_active = 1")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_yara_last_good ON yara_rule_sets(is_last_known_good) WHERE is_last_known_good = 1")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_threat_cache_expires ON threat_intelligence_cache(expires_at_millis)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_app_history_package ON app_history_events(package_name)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_app_history_timestamp ON app_history_events(timestamp_millis)")
+    }
+
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) {
+            try { db.execSQL("ALTER TABLE installed_apps ADD COLUMN is_hidden INTEGER NOT NULL DEFAULT 0") } catch (e: Exception) {}
+        }
+    }
+}
+
+class InstalledAppDaoImpl(private val db: SQLiteDatabase) : InstalledAppDao {
+    override fun insert(app: InstalledAppEntity) {
+        db.insertWithOnConflict("installed_apps", null, cv(app), SQLiteDatabase.CONFLICT_REPLACE)
+    }
+    override fun insertAll(apps: List<InstalledAppEntity>) {
+        db.beginTransaction()
+        try { apps.forEach { insert(it) }; db.setTransactionSuccessful() } finally { db.endTransaction() }
+    }
+    override fun deleteAll() { db.delete("installed_apps", null, null) }
+    override fun getAll(): List<InstalledAppEntity> {
+        val c = db.query("installed_apps", null, null, null, null, null, null)
+        return try {
+            val r = mutableListOf<InstalledAppEntity>()
+            while (c.moveToNext()) {
+                r.add(InstalledAppEntity(
+                    c.getString(c.getColumnIndexOrThrow("packageName")),
+                    c.getInt(c.getColumnIndexOrThrow("versionCode")),
+                    c.getString(c.getColumnIndexOrThrow("versionName")),
+                    c.getString(c.getColumnIndexOrThrow("appName")),
+                    c.getInt(c.getColumnIndexOrThrow("isSystemApp")) != 0,
+                    c.getLong(c.getColumnIndexOrThrow("installTimeMillis")),
+                    c.getLong(c.getColumnIndexOrThrow("updateTimeMillis")),
+                    c.getInt(c.getColumnIndexOrThrow("is_hidden")) != 0,
+                ))
+            }
+            r
+        } finally { c.close() }
+    }
+    override fun getByPackageName(packageName: String): InstalledAppEntity? {
+        val c = db.query("installed_apps", null, "packageName = ?", arrayOf(packageName), null, null, null)
+        return try {
+            if (c.moveToFirst()) InstalledAppEntity(
+                c.getString(c.getColumnIndexOrThrow("packageName")),
+                c.getInt(c.getColumnIndexOrThrow("versionCode")),
+                c.getString(c.getColumnIndexOrThrow("versionName")),
+                c.getString(c.getColumnIndexOrThrow("appName")),
+                c.getInt(c.getColumnIndexOrThrow("isSystemApp")) != 0,
+                c.getLong(c.getColumnIndexOrThrow("installTimeMillis")),
+                c.getLong(c.getColumnIndexOrThrow("updateTimeMillis")),
+                c.getInt(c.getColumnIndexOrThrow("is_hidden")) != 0,
+            ) else null
+        } finally { c.close() }
+    }
+    override fun setHidden(packageName: String, hidden: Boolean) {
+        val cv = ContentValues().apply { put("is_hidden", if (hidden) 1 else 0) }
+        db.update("installed_apps", cv, "packageName = ?", arrayOf(packageName))
+    }
+    override fun updateVersion(packageName: String, code: Int, name: String?, time: Long) {
+        val cv = ContentValues().apply {
+            put("versionCode", code)
+            put("versionName", name)
+            put("updateTimeMillis", time)
+        }
+        db.update("installed_apps", cv, "packageName = ?", arrayOf(packageName))
+    }
+}
+
+class InstallationHistoryDaoImpl(private val db: SQLiteDatabase) : InstallationHistoryDao {
+    override fun insert(outcome: InstallationHistoryEntity) {
+        db.insert("installation_history", null, cv(outcome))
+    }
+    override fun getAll(): List<InstallationHistoryEntity> {
+        val c = db.query("installation_history", null, null, null, null, null, "completed_at_millis DESC")
+        return try {
+            val r = mutableListOf<InstallationHistoryEntity>()
+            while (c.moveToNext()) {
+                r.add(InstallationHistoryEntity(
+                    c.getInt(c.getColumnIndexOrThrow("id")),
+                    c.getString(c.getColumnIndexOrThrow("package_name")),
+                    c.getString(c.getColumnIndexOrThrow("provider_id")),
+                    c.getInt(c.getColumnIndexOrThrow("succeeded")) != 0,
+                    c.getInt(c.getColumnIndexOrThrow("cancelled")) != 0,
+                    c.getString(c.getColumnIndexOrThrow("error_message")),
+                    c.getLong(c.getColumnIndexOrThrow("completed_at_millis")),
+                    c.getString(c.getColumnIndexOrThrow("source_uri")),
+                ))
+            }
+            r
+        } finally { c.close() }
+    }
+    override fun deleteAll() { db.delete("installation_history", null, null) }
+}
+
+class MalwareScanDaoImpl(private val db: SQLiteDatabase) : MalwareScanDao {
+    override fun insert(scan: MalwareScanEntity): Long {
+        return db.insert("malware_scans", null, cv(scan))
+    }
+    override fun insertAll(detections: List<MalwareDetectionEntity>) {
+        db.beginTransaction()
+        try { detections.forEach { db.insert("malware_detections", null, cv(it)) }; db.setTransactionSuccessful() } finally { db.endTransaction() }
+    }
+    override fun getScansForPackage(packageName: String): List<MalwareScanEntity> {
+        val c = db.query("malware_scans", null, "package_name = ?", arrayOf(packageName), null, null, "scan_timestamp_millis DESC")
+        return try {
+            val r = mutableListOf<MalwareScanEntity>()
+            while (c.moveToNext()) r.add(toScan(c))
+            r
+        } finally { c.close() }
+    }
+    override fun getRecent(limit: Int): List<MalwareScanEntity> {
+        val c = db.query("malware_scans", null, null, null, null, null, "scan_timestamp_millis DESC", limit.toString())
+        return try {
+            val r = mutableListOf<MalwareScanEntity>()
+            while (c.moveToNext()) r.add(toScan(c))
+            r
+        } finally { c.close() }
+    }
+    override fun getDetectionsForScan(scanId: Int): List<MalwareDetectionEntity> {
+        val c = db.query("malware_detections", null, "scan_id = ?", arrayOf(scanId.toString()), null, null, null)
+        return try {
+            val r = mutableListOf<MalwareDetectionEntity>()
+            while (c.moveToNext()) {
+                r.add(MalwareDetectionEntity(
+                    c.getInt(c.getColumnIndexOrThrow("id")),
+                    c.getInt(c.getColumnIndexOrThrow("scan_id")),
+                    c.getString(c.getColumnIndexOrThrow("source")),
+                    c.getString(c.getColumnIndexOrThrow("severity")),
+                    c.getString(c.getColumnIndexOrThrow("title")),
+                    c.getString(c.getColumnIndexOrThrow("description")),
+                    c.getString(c.getColumnIndexOrThrow("rule_id")),
+                    c.getLong(c.getColumnIndexOrThrow("detection_timestamp_millis")),
+                ))
+            }
+            r
+        } finally { c.close() }
+    }
+    override fun saveScanWithDetections(scan: MalwareScanEntity, detections: List<MalwareDetectionEntity>) {
+        val scanId = insert(scan)
+        db.beginTransaction()
+        try {
+            detections.forEach { db.insert("malware_detections", null, cv(it.copy(scanId = scanId.toInt()))) }
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+    }
+
+    private fun toScan(c: android.database.Cursor): MalwareScanEntity =
+        MalwareScanEntity(
+            c.getInt(c.getColumnIndexOrThrow("id")),
+            c.getString(c.getColumnIndexOrThrow("package_name")),
+            c.getString(c.getColumnIndexOrThrow("sha256_hash")),
+            c.getLong(c.getColumnIndexOrThrow("scan_timestamp_millis")),
+            c.getInt(c.getColumnIndexOrThrow("is_blocked")) != 0,
+            c.getInt(c.getColumnIndexOrThrow("requires_confirmation")) != 0,
+            c.getInt(c.getColumnIndexOrThrow("critical_count")),
+            c.getInt(c.getColumnIndexOrThrow("high_count")),
+            c.getInt(c.getColumnIndexOrThrow("medium_count")),
+            c.getInt(c.getColumnIndexOrThrow("low_count")),
+            c.getInt(c.getColumnIndexOrThrow("info_count")),
+            c.getString(c.getColumnIndexOrThrow("report_json")),
+        )
+}
+
+class YaraRuleSetDaoImpl(private val db: SQLiteDatabase) : YaraRuleSetDao {
+    override fun insert(ruleset: YaraRuleSetEntity) {
+        db.insertWithOnConflict("yara_rule_sets", null, cv(ruleset), SQLiteDatabase.CONFLICT_REPLACE)
+    }
+    override fun getActive(): YaraRuleSetEntity? {
+        val c = db.query("yara_rule_sets", null, "is_active = 1", null, null, null, null, "1")
+        return try { if (c.moveToFirst()) toEntity(c) else null } finally { c.close() }
+    }
+    override fun getLastKnownGood(): YaraRuleSetEntity? {
+        val c = db.query("yara_rule_sets", null, "is_last_known_good = 1", null, null, null, null, "1")
+        return try { if (c.moveToFirst()) toEntity(c) else null } finally { c.close() }
+    }
+    override fun getAll(): List<YaraRuleSetEntity> {
+        val c = db.query("yara_rule_sets", null, null, null, null, null, "created_at_millis DESC")
+        return try {
+            val r = mutableListOf<YaraRuleSetEntity>()
+            while (c.moveToNext()) r.add(toEntity(c))
+            r
+        } finally { c.close() }
+    }
+    override fun deactivateAll() {
+        val cv = ContentValues().apply { put("is_active", 0) }
+        db.update("yara_rule_sets", cv, null, null)
+    }
+    override fun activate(id: String) {
+        val cv = ContentValues().apply { put("is_active", 1) }
+        db.update("yara_rule_sets", cv, "id = ?", arrayOf(id))
+    }
+
+    private fun toEntity(c: android.database.Cursor): YaraRuleSetEntity =
+        YaraRuleSetEntity(
+            c.getString(c.getColumnIndexOrThrow("id")),
+            c.getString(c.getColumnIndexOrThrow("name")),
+            c.getString(c.getColumnIndexOrThrow("version")),
+            c.getString(c.getColumnIndexOrThrow("sha256_algorithm")),
+            c.getString(c.getColumnIndexOrThrow("sha256_value")),
+            c.getString(c.getColumnIndexOrThrow("compiled_checksum")),
+            c.getInt(c.getColumnIndexOrThrow("is_last_known_good")) != 0,
+            c.getInt(c.getColumnIndexOrThrow("is_active")) != 0,
+            c.getLong(c.getColumnIndexOrThrow("created_at_millis")),
+            c.getString(c.getColumnIndexOrThrow("source_url")),
+        )
+}
+
+class ThreatIntelligenceDaoImpl(private val db: SQLiteDatabase) : ThreatIntelligenceDao {
+    override fun insert(cache: ThreatIntelligenceCacheEntity) {
+        db.insertWithOnConflict("threat_intelligence_cache", null, cv(cache), SQLiteDatabase.CONFLICT_REPLACE)
+    }
+    override fun getValid(algo: String, hash: String, now: Long): ThreatIntelligenceCacheEntity? {
+        val c = db.query("threat_intelligence_cache", null, "hash_algorithm = ? AND hash_value = ? AND expires_at_millis > ?",
+            arrayOf(algo, hash, now.toString()), null, null, null, "1")
+        return try { if (c.moveToFirst()) toEntity(c) else null } finally { c.close() }
+    }
+    override fun deleteExpired(now: Long) {
+        db.delete("threat_intelligence_cache", "expires_at_millis <= ?", arrayOf(now.toString()))
+    }
+    override fun deleteAll() { db.delete("threat_intelligence_cache", null, null) }
+
+    private fun toEntity(c: android.database.Cursor): ThreatIntelligenceCacheEntity =
+        ThreatIntelligenceCacheEntity(
+            c.getInt(c.getColumnIndexOrThrow("id")),
+            c.getString(c.getColumnIndexOrThrow("hash_algorithm")),
+            c.getString(c.getColumnIndexOrThrow("hash_value")),
+            c.getString(c.getColumnIndexOrThrow("provider")),
+            c.getString(c.getColumnIndexOrThrow("response_json")),
+            c.getLong(c.getColumnIndexOrThrow("cached_at_millis")),
+            c.getLong(c.getColumnIndexOrThrow("expires_at_millis")),
+        )
+}
+
+// Helper functions
+private fun cv(app: InstalledAppEntity): ContentValues =
+    ContentValues().apply {
+        put("packageName", app.packageName)
+        put("versionCode", app.versionCode)
+        put("versionName", app.versionName)
+        put("appName", app.appName)
+        put("isSystemApp", if (app.isSystemApp) 1 else 0)
+        put("installTimeMillis", app.installTimeMillis)
+        put("updateTimeMillis", app.updateTimeMillis)
+        put("is_hidden", if (app.isHidden) 1 else 0)
+    }
+
+private fun cv(outcome: InstallationHistoryEntity): ContentValues =
+    ContentValues().apply {
+        put("package_name", outcome.packageName)
+        put("provider_id", outcome.providerId)
+        put("succeeded", if (outcome.succeeded) 1 else 0)
+        put("cancelled", if (outcome.cancelled) 1 else 0)
+        put("error_message", outcome.errorMessage)
+        put("completed_at_millis", outcome.completedAtMillis)
+        put("source_uri", outcome.sourceUri)
+    }
+
+private fun cv(scan: MalwareScanEntity): ContentValues =
+    ContentValues().apply {
+        put("package_name", scan.packageName)
+        put("sha256_hash", scan.sha256Hash)
+        put("scan_timestamp_millis", scan.scanTimestampMillis)
+        put("is_blocked", if (scan.isBlocked) 1 else 0)
+        put("requires_confirmation", if (scan.requiresConfirmation) 1 else 0)
+        put("critical_count", scan.criticalCount)
+        put("high_count", scan.highCount)
+        put("medium_count", scan.mediumCount)
+        put("low_count", scan.lowCount)
+        put("info_count", scan.infoCount)
+        put("report_json", scan.reportJson)
+    }
+
+private fun cv(d: MalwareDetectionEntity): ContentValues =
+    ContentValues().apply {
+        put("scan_id", d.scanId)
+        put("source", d.source)
+        put("severity", d.severity)
+        put("title", d.title)
+        put("description", d.description)
+        put("rule_id", d.ruleId)
+        put("detection_timestamp_millis", d.detectionTimestampMillis)
+    }
+
+private fun cv(r: YaraRuleSetEntity): ContentValues =
+    ContentValues().apply {
+        put("id", r.id)
+        put("name", r.name)
+        put("version", r.version)
+        put("sha256_algorithm", r.sha256Algorithm)
+        put("sha256_value", r.sha256Value)
+        put("compiled_checksum", r.compiledChecksum)
+        put("is_last_known_good", if (r.isLastKnownGood) 1 else 0)
+        put("is_active", if (r.isActive) 1 else 0)
+        put("created_at_millis", r.createdAtMillis)
+        put("source_url", r.sourceUrl)
+    }
+
+private fun cv(t: ThreatIntelligenceCacheEntity): ContentValues =
+    ContentValues().apply {
+        put("hash_algorithm", t.hashAlgorithm)
+        put("hash_value", t.hashValue)
+        put("provider", t.provider)
+        put("response_json", t.responseJson)
+        put("cached_at_millis", t.cachedAtMillis)
+        put("expires_at_millis", t.expiresAtMillis)
+    }
+
+class AppHistoryEventDaoImpl(private val db: SQLiteDatabase) : AppHistoryEventDao {
+    override fun insert(event: AppHistoryEventEntity) {
+        db.insert("app_history_events", null, cv(event))
+    }
+
+    override fun getAll(): List<AppHistoryEventEntity> {
+        val c = db.query("app_history_events", null, null, null, null, null, "timestamp_millis DESC")
+        return try {
+            val r = mutableListOf<AppHistoryEventEntity>()
+            while (c.moveToNext()) {
+                r.add(AppHistoryEventEntity(
+                    c.getInt(c.getColumnIndexOrThrow("id")),
+                    c.getString(c.getColumnIndexOrThrow("package_name")),
+                    c.getString(c.getColumnIndexOrThrow("package_label")),
+                    c.getString(c.getColumnIndexOrThrow("event_type")),
+                    c.getString(c.getColumnIndexOrThrow("details")),
+                    c.getLong(c.getColumnIndexOrThrow("timestamp_millis")),
+                ))
+            }
+            r
+        } finally { c.close() }
+    }
+
+    override fun getByPackageName(packageName: String): List<AppHistoryEventEntity> {
+        val c = db.query("app_history_events", null, "package_name = ?", arrayOf(packageName), null, null, "timestamp_millis DESC")
+        return try {
+            val r = mutableListOf<AppHistoryEventEntity>()
+            while (c.moveToNext()) {
+                r.add(AppHistoryEventEntity(
+                    c.getInt(c.getColumnIndexOrThrow("id")),
+                    c.getString(c.getColumnIndexOrThrow("package_name")),
+                    c.getString(c.getColumnIndexOrThrow("package_label")),
+                    c.getString(c.getColumnIndexOrThrow("event_type")),
+                    c.getString(c.getColumnIndexOrThrow("details")),
+                    c.getLong(c.getColumnIndexOrThrow("timestamp_millis")),
+                ))
+            }
+            r
+        } finally { c.close() }
+    }
+
+    override fun deleteAll() { db.delete("app_history_events", null, null) }
+}
+
+private fun cv(e: AppHistoryEventEntity): ContentValues =
+    ContentValues().apply {
+        put("package_name", e.packageName)
+        put("package_label", e.packageLabel)
+        put("event_type", e.eventType)
+        put("details", e.details)
+        put("timestamp_millis", e.timestampMillis)
+    }
+

@@ -1,0 +1,90 @@
+package com.installeryz.core.database
+
+import com.installeryz.core.models.*
+
+/** Installed application entity persisted in SQLite. */
+data class InstalledAppEntity(
+    val packageName: String,
+    val versionCode: Int,
+    val versionName: String?,
+    val appName: String?,
+    val isSystemApp: Boolean,
+    val installTimeMillis: Long,
+    val updateTimeMillis: Long,
+    val isHidden: Boolean = false,
+)
+
+/** Installation history entity persisted in SQLite. */
+data class InstallationHistoryEntity(
+    val id: Int = 0,
+    val packageName: String?,
+    val providerId: String,
+    val succeeded: Boolean,
+    val cancelled: Boolean,
+    val errorMessage: String?,
+    val completedAtMillis: Long,
+    val sourceUri: String?,
+)
+
+/** Malware scan entity persisted in SQLite. */
+data class MalwareScanEntity(
+    val id: Int = 0,
+    val packageName: String?,
+    val sha256Hash: String?,
+    val scanTimestampMillis: Long,
+    val isBlocked: Boolean,
+    val requiresConfirmation: Boolean,
+    val criticalCount: Int,
+    val highCount: Int,
+    val mediumCount: Int,
+    val lowCount: Int,
+    val infoCount: Int,
+    val reportJson: String,
+)
+
+/** Malware detection entity persisted in SQLite. */
+data class MalwareDetectionEntity(
+    val id: Int = 0,
+    val scanId: Int,
+    val source: String,
+    val severity: String,
+    val title: String,
+    val description: String?,
+    val ruleId: String?,
+    val detectionTimestampMillis: Long,
+)
+
+/** YARA ruleset entity persisted in SQLite. */
+data class YaraRuleSetEntity(
+    val id: String,
+    val name: String,
+    val version: String,
+    val sha256Algorithm: String,
+    val sha256Value: String,
+    val compiledChecksum: String?,
+    val isLastKnownGood: Boolean = false,
+    val isActive: Boolean = false,
+    val createdAtMillis: Long,
+    val sourceUrl: String?,
+)
+
+/** Threat intelligence cache entity persisted in SQLite. */
+data class ThreatIntelligenceCacheEntity(
+    val id: Int = 0,
+    val hashAlgorithm: String,
+    val hashValue: String,
+    val provider: String,
+    val responseJson: String,
+    val cachedAtMillis: Long,
+    val expiresAtMillis: Long,
+)
+
+/** Application history event entity persisted in SQLite. */
+data class AppHistoryEventEntity(
+    val id: Int = 0,
+    val packageName: String,
+    val packageLabel: String?,
+    val eventType: String,
+    val details: String?,
+    val timestampMillis: Long,
+)

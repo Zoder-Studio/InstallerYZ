@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">InstallerYZ</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_apps">Apps</string>
+    <string name="nav_downloads">Downloads</string>
+    <string name="nav_security">Security</string>
+    <string name="nav_settings">Settings</string>
+    <string name="screen_home">InstallerYZ Home</string>
+    <string name="screen_apps">Application Manager</string>
+    <string name="screen_downloads">Download Manager</string>
+    <string name="screen_security">Security Center</string>
+    <string name="screen_settings">Settings</string>
+    <string name="dialog_install_title">Install Application</string>
+    <string name="dialog_install_button">Install</string>
+    <string name="dialog_cancel_button">Cancel</string>
+    <string name="dialog_progress_title">Installing</string>
+    <string name="dialog_result_success">Installation Successful</string>
+    <string name="dialog_result_failure">Installation Failed</string>
+    <string name="dialog_result_cancelled">Installation Cancelled</string>
+    <string name="dialog_result_ok">OK</string>
+</resources>

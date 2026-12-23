@@ -1,0 +1,57 @@
+package com.installeryz.core.database
+
+import com.installeryz.core.models.*
+
+/** Installed application DAO. */
+interface InstalledAppDao {
+    fun insert(app: InstalledAppEntity)
+    fun insertAll(apps: List<InstalledAppEntity>)
+    fun deleteAll()
+    fun getAll(): List<InstalledAppEntity>
+    fun getByPackageName(packageName: String): InstalledAppEntity?
+    fun setHidden(packageName: String, hidden: Boolean)
+    fun updateVersion(packageName: String, code: Int, name: String?, time: Long)
+}
+
+/** Installation history DAO. */
+interface InstallationHistoryDao {
+    fun insert(outcome: InstallationHistoryEntity)
+    fun getAll(): List<InstallationHistoryEntity>
+    fun deleteAll()
+}
+
+/** Malware scan DAO. */
+interface MalwareScanDao {
+    fun insert(scan: MalwareScanEntity): Long
+    fun insertAll(detections: List<MalwareDetectionEntity>)
+    fun getScansForPackage(packageName: String): List<MalwareScanEntity>
+    fun getRecent(limit: Int): List<MalwareScanEntity>
+    fun getDetectionsForScan(scanId: Int): List<MalwareDetectionEntity>
+    fun saveScanWithDetections(scan: MalwareScanEntity, detections: List<MalwareDetectionEntity>)
+}
+
+/** YARA ruleset DAO. */
+interface YaraRuleSetDao {
+    fun insert(ruleset: YaraRuleSetEntity)
+    fun getActive(): YaraRuleSetEntity?
+    fun getLastKnownGood(): YaraRuleSetEntity?
+    fun getAll(): List<YaraRuleSetEntity>
+    fun deactivateAll()
+    fun activate(id: String)
+}
+
+/** Threat intelligence DAO. */
+interface ThreatIntelligenceDao {
+    fun insert(cache: ThreatIntelligenceCacheEntity)
+    fun getValid(algo: String, hash: String, now: Long): ThreatIntelligenceCacheEntity?
+    fun deleteExpired(now: Long)
+    fun deleteAll()
+}
+
+/** Application history event DAO. */
+interface AppHistoryEventDao {
+    fun insert(event: AppHistoryEventEntity)
+    fun getAll(): List<AppHistoryEventEntity>
+    fun getByPackageName(packageName: String): List<AppHistoryEventEntity>
+    fun deleteAll()
+}

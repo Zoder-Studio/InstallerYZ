@@ -1,0 +1,82 @@
+package com.installeryz.app.di
+
+import android.content.Context
+import com.installeryz.core.database.AppDatabase
+import com.installeryz.core.datastore.InstallerDataStore
+import com.installeryz.core.security.ArchiveInspectorImpl
+import com.installeryz.core.security.CompatibilityCheckerImpl
+import com.installeryz.core.security.PermissionAnalyzerImpl
+import com.installeryz.core.security.SignatureVerifierImpl
+import com.installeryz.core.security.ThreatAggregatorImpl
+import com.installeryz.core.security.ArchiveInspector
+import com.installeryz.core.security.SignatureVerifier
+import com.installeryz.core.security.PermissionAnalyzer
+import com.installeryz.core.security.CompatibilityChecker
+import com.installeryz.core.security.ThreatAggregator
+import com.installeryz.installer.engine.InstallerEngine
+import com.installeryz.package.analysis.ApkAnalyzer
+import com.installeryz.package.resolution.PackageResolver
+import com.installeryz.feature.appmanager.InstalledAppRepositoryImpl
+import com.installeryz.feature.appmanager.AppLauncherImpl
+import com.installeryz.feature.appmanager.ApkExporterImpl
+import com.installeryz.feature.appmanager.InstalledAppSearcherImpl
+import com.installeryz.feature.appmanager.AppActionServiceImpl
+import com.installeryz.provider.manager.ProviderManager
+import com.installeryz.provider.nativeprovider.NativeProvider
+import org.koin.dsl.module
+
+/** DI module for core infrastructure dependencies (database, datastore). */
+val CoreDIModule = module {
+
+    single { AppDatabase.getDatabase(get()) }
+    single { InstallerDataStore(get()) }
+
+    factory { get<AppDatabase>().installedAppDao() }
+    factory { get<AppDatabase>().installationHistoryDao() }
+    factory { get<AppDatabase>().malwareScanDao() }
+    factory { get<AppDatabase>().yaraRuleSetDao() }
+    factory { get<AppDatabase>().threatIntelligenceDao() }
+    factory { get<AppDatabase>().appHistoryEventDao() }
+
+    // Security
+    single { ArchiveInspectorImpl(get()) as ArchiveInspector }
+    single { SignatureVerifierImpl(get()) as SignatureVerifier }
+    single { PermissionAnalyzerImpl(get()) as PermissionAnalyzer }
+    single { CompatibilityCheckerImpl(get()) as CompatibilityChecker }
+    single { ThreatAggregatorImpl() as ThreatAggregator }
+
+    // Package resolution
+    single { PackageResolver(get()) }
+    single { ApkAnalyzer(get()) }
+
+    // Providers
+    single { NativeProvider(get()) }
+    single { ProviderManager(get()) }
+
+    // Engine
+    single {
+        InstallerEngine(
+            context = get(),
+            packageResolver = get(),
+            securityAnalyzer = get(),
+            signatureVerifier = get(),
+            threatAggregator = get(),
+            providerManager = get(),
+            database = get(),
+        )
+    }
+
+    // AppManager
+    single { InstalledAppRepositoryImpl(get()) }
+    single { AppLauncherImpl(get()) }
+    single { ApkExporterImpl(get()) }
+    single { InstalledAppSearcherImpl(get()) }
+    single {
+        AppActionServiceImpl(get(), get(), get())
+    }
+
+    // AppHistoryRepository - uses database
+    single {
+        com.installeryz.core.database.AppHistoryEventRepositoryImpl(get<AppDatabase>().appHistoryEventDao())
+    }
+}
