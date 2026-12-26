@@ -16,6 +16,8 @@ class AppDatabase private constructor(
     private var _malwareScanDao: MalwareScanDao? = null
     private var _yaraRuleSetDao: YaraRuleSetDao? = null
     private var _threatIntelligenceDao: ThreatIntelligenceDao? = null
+    private var _appHistoryEventDao: AppHistoryEventDao? = null
+    private var _downloadDao: DownloadDao? = null
 
     fun installedAppDao(): InstalledAppDao {
         _installedAppDao ?: run { _installedAppDao = InstalledAppDaoImpl(helper.writableDatabase) }
@@ -47,9 +49,13 @@ class AppDatabase private constructor(
         return _appHistoryEventDao!!
     }
 
+    fun downloadDao(): DownloadDao {
+        _downloadDao ?: run { _downloadDao = DownloadDaoImpl(helper.writableDatabase) }
+        return _downloadDao!!
+    }
+
     companion object {
         @Volatile private var INSTANCE: AppDatabase? = null
-        @Volatile private var _appHistoryEventDao: AppHistoryEventDao? = null
 
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
@@ -155,6 +161,32 @@ private class AppDatabaseOpenHelper(context: Context) :
                 timestamp_millis INTEGER NOT NULL
             )
         """.trimIndent())
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS download_tasks (
+                id TEXT PRIMARY KEY,
+                url TEXT NOT NULL,
+                file_name TEXT NOT NULL,
+                destination TEXT NOT NULL,
+                mime_type TEXT,
+                total_bytes INTEGER NOT NULL DEFAULT 0,
+                downloaded_bytes INTEGER NOT NULL DEFAULT 0,
+                progress_percent INTEGER NOT NULL DEFAULT 0,
+                download_speed INTEGER,
+                estimated_remaining_seconds INTEGER,
+                created_at_millis INTEGER NOT NULL,
+                completed_at_millis INTEGER,
+                status TEXT NOT NULL DEFAULT 'PENDING',
+                error_message TEXT,
+                http_status INTEGER,
+                etag TEXT,
+                last_modified TEXT,
+                expected_sha256 TEXT,
+                actual_sha256 TEXT,
+                resume_offset INTEGER NOT NULL DEFAULT 0,
+                retry_count INTEGER NOT NULL DEFAULT 0,
+                max_retries INTEGER NOT NULL DEFAULT 0
+            )
+        """.trimIndent())
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_malware_scans_package ON malware_scans(package_name)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_malware_scans_sha ON malware_scans(sha256_hash)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_malware_detections_scan ON malware_detections(scan_id)")
@@ -163,6 +195,8 @@ private class AppDatabaseOpenHelper(context: Context) :
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_threat_cache_expires ON threat_intelligence_cache(expires_at_millis)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_app_history_package ON app_history_events(package_name)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_app_history_timestamp ON app_history_events(timestamp_millis)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_download_status ON download_tasks(status)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_download_created ON download_tasks(created_at_millis)")
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -394,7 +428,117 @@ class ThreatIntelligenceDaoImpl(private val db: SQLiteDatabase) : ThreatIntellig
         )
 }
 
-// Helper functions
+class AppHistoryEventDaoImpl(private val db: SQLiteDatabase) : AppHistoryEventDao {
+    override fun insert(event: AppHistoryEventEntity) {
+        db.insert("app_history_events", null, cv(event))
+    }
+
+    override fun getAll(): List<AppHistoryEventEntity> {
+        val c = db.query("app_history_events", null, null, null, null, null, "timestamp_millis DESC")
+        return try {
+            val r = mutableListOf<AppHistoryEventEntity>()
+            while (c.moveToNext()) {
+                r.add(AppHistoryEventEntity(
+                    c.getInt(c.getColumnIndexOrThrow("id")),
+                    c.getString(c.getColumnIndexOrThrow("package_name")),
+                    c.getString(c.getColumnIndexOrThrow("package_label")),
+                    c.getString(c.getColumnIndexOrThrow("event_type")),
+                    c.getString(c.getColumnIndexOrThrow("details")),
+                    c.getLong(c.getColumnIndexOrThrow("timestamp_millis")),
+                ))
+            }
+            r
+        } finally { c.close() }
+    }
+
+    override fun getByPackageName(packageName: String): List<AppHistoryEventEntity> {
+        val c = db.query("app_history_events", null, "package_name = ?", arrayOf(packageName), null, null, "timestamp_millis DESC")
+        return try {
+            val r = mutableListOf<AppHistoryEventEntity>()
+            while (c.moveToNext()) {
+                r.add(AppHistoryEventEntity(
+                    c.getInt(c.getColumnIndexOrThrow("id")),
+                    c.getString(c.getColumnIndexOrThrow("package_name")),
+                    c.getString(c.getColumnIndexOrThrow("package_label")),
+                    c.getString(c.getColumnIndexOrThrow("event_type")),
+                    c.getString(c.getColumnIndexOrThrow("details")),
+                    c.getLong(c.getColumnIndexOrThrow("timestamp_millis")),
+                ))
+            }
+            r
+        } finally { c.close() }
+    }
+
+    override fun deleteAll() { db.delete("app_history_events", null, null) }
+}
+
+class DownloadDaoImpl(private val db: SQLiteDatabase) : DownloadDao {
+    override fun insert(task: DownloadTaskEntity) {
+        db.insert("download_tasks", null, cv(task))
+    }
+
+    override fun update(task: DownloadTaskEntity) {
+        db.update("download_tasks", cv(task), "id = ?", arrayOf(task.id))
+    }
+
+    override fun delete(downloadId: String) {
+        db.delete("download_tasks", "id = ?", arrayOf(downloadId))
+    }
+
+    override fun getById(downloadId: String): DownloadTaskEntity? {
+        val c = db.query("download_tasks", null, "id = ?", arrayOf(downloadId), null, null, null)
+        return try {
+            if (c.moveToFirst()) toEntity(c) else null
+        } finally { c.close() }
+    }
+
+    override fun getAll(): List<DownloadTaskEntity> {
+        val c = db.query("download_tasks", null, null, null, null, null, "created_at_millis DESC")
+        return try {
+            val r = mutableListOf<DownloadTaskEntity>()
+            while (c.moveToNext()) r.add(toEntity(c))
+            r
+        } finally { c.close() }
+    }
+
+    override fun getByStatus(status: String): List<DownloadTaskEntity> {
+        val c = db.query("download_tasks", null, "status = ?", arrayOf(status), null, null, "created_at_millis DESC")
+        return try {
+            val r = mutableListOf<DownloadTaskEntity>()
+            while (c.moveToNext()) r.add(toEntity(c))
+            r
+        } finally { c.close() }
+    }
+
+    override fun deleteAll() { db.delete("download_tasks", null, null) }
+
+    private fun toEntity(c: android.database.Cursor): DownloadTaskEntity =
+        DownloadTaskEntity(
+            c.getString(c.getColumnIndexOrThrow("id")),
+            c.getString(c.getColumnIndexOrThrow("url")),
+            c.getString(c.getColumnIndexOrThrow("file_name")),
+            c.getString(c.getColumnIndexOrThrow("destination")),
+            c.getString(c.getColumnIndexOrThrow("mime_type")),
+            c.getLong(c.getColumnIndexOrThrow("total_bytes")),
+            c.getLong(c.getColumnIndexOrThrow("downloaded_bytes")),
+            c.getInt(c.getColumnIndexOrThrow("progress_percent")),
+            c.getLong(c.getColumnIndexOrThrow("download_speed")),
+            c.getLong(c.getColumnIndexOrThrow("estimated_remaining_seconds")),
+            c.getLong(c.getColumnIndexOrThrow("created_at_millis")),
+            c.getLong(c.getColumnIndexOrThrow("completed_at_millis")),
+            c.getString(c.getColumnIndexOrThrow("status")),
+            c.getString(c.getColumnIndexOrThrow("error_message")),
+            c.getInt(c.getColumnIndexOrThrow("http_status")),
+            c.getString(c.getColumnIndexOrThrow("etag")),
+            c.getString(c.getColumnIndexOrThrow("last_modified")),
+            c.getString(c.getColumnIndexOrThrow("expected_sha256")),
+            c.getString(c.getColumnIndexOrThrow("actual_sha256")),
+            c.getLong(c.getColumnIndexOrThrow("resume_offset")),
+            c.getInt(c.getColumnIndexOrThrow("retry_count")),
+            c.getInt(c.getColumnIndexOrThrow("max_retries")),
+        )
+}
+
 private fun cv(app: InstalledAppEntity): ContentValues =
     ContentValues().apply {
         put("packageName", app.packageName)
@@ -468,50 +612,6 @@ private fun cv(t: ThreatIntelligenceCacheEntity): ContentValues =
         put("expires_at_millis", t.expiresAtMillis)
     }
 
-class AppHistoryEventDaoImpl(private val db: SQLiteDatabase) : AppHistoryEventDao {
-    override fun insert(event: AppHistoryEventEntity) {
-        db.insert("app_history_events", null, cv(event))
-    }
-
-    override fun getAll(): List<AppHistoryEventEntity> {
-        val c = db.query("app_history_events", null, null, null, null, null, "timestamp_millis DESC")
-        return try {
-            val r = mutableListOf<AppHistoryEventEntity>()
-            while (c.moveToNext()) {
-                r.add(AppHistoryEventEntity(
-                    c.getInt(c.getColumnIndexOrThrow("id")),
-                    c.getString(c.getColumnIndexOrThrow("package_name")),
-                    c.getString(c.getColumnIndexOrThrow("package_label")),
-                    c.getString(c.getColumnIndexOrThrow("event_type")),
-                    c.getString(c.getColumnIndexOrThrow("details")),
-                    c.getLong(c.getColumnIndexOrThrow("timestamp_millis")),
-                ))
-            }
-            r
-        } finally { c.close() }
-    }
-
-    override fun getByPackageName(packageName: String): List<AppHistoryEventEntity> {
-        val c = db.query("app_history_events", null, "package_name = ?", arrayOf(packageName), null, null, "timestamp_millis DESC")
-        return try {
-            val r = mutableListOf<AppHistoryEventEntity>()
-            while (c.moveToNext()) {
-                r.add(AppHistoryEventEntity(
-                    c.getInt(c.getColumnIndexOrThrow("id")),
-                    c.getString(c.getColumnIndexOrThrow("package_name")),
-                    c.getString(c.getColumnIndexOrThrow("package_label")),
-                    c.getString(c.getColumnIndexOrThrow("event_type")),
-                    c.getString(c.getColumnIndexOrThrow("details")),
-                    c.getLong(c.getColumnIndexOrThrow("timestamp_millis")),
-                ))
-            }
-            r
-        } finally { c.close() }
-    }
-
-    override fun deleteAll() { db.delete("app_history_events", null, null) }
-}
-
 private fun cv(e: AppHistoryEventEntity): ContentValues =
     ContentValues().apply {
         put("package_name", e.packageName)
@@ -521,3 +621,28 @@ private fun cv(e: AppHistoryEventEntity): ContentValues =
         put("timestamp_millis", e.timestampMillis)
     }
 
+private fun cv(task: DownloadTaskEntity): ContentValues =
+    ContentValues().apply {
+        put("id", task.id)
+        put("url", task.url)
+        put("file_name", task.fileName)
+        put("destination", task.destination)
+        put("mime_type", task.mimeType ?: "")
+        put("total_bytes", task.totalBytes)
+        put("downloaded_bytes", task.downloadedBytes)
+        put("progress_percent", task.progressPercent)
+        put("download_speed", task.downloadSpeed ?: 0L)
+        put("estimated_remaining_seconds", task.estimatedRemainingSeconds ?: 0L)
+        put("created_at_millis", task.createdAtMillis)
+        put("completed_at_millis", task.completedAtMillis)
+        put("status", task.status)
+        put("error_message", task.errorMessage ?: "")
+        put("http_status", task.httpStatus ?: 0)
+        put("etag", task.etag ?: "")
+        put("last_modified", task.lastModified ?: "")
+        put("expected_sha256", task.expectedSha256 ?: "")
+        put("actual_sha256", task.actualSha256 ?: "")
+        put("resume_offset", task.resumeOffset)
+        put("retry_count", task.retryCount)
+        put("max_retries", task.maxRetries)
+    }

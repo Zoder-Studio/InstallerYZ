@@ -55,3 +55,14 @@ interface AppHistoryEventDao {
     fun getByPackageName(packageName: String): List<AppHistoryEventEntity>
     fun deleteAll()
 }
+
+/** Download task DAO. */
+interface DownloadDao {
+    fun insert(task: DownloadTaskEntity)
+    fun update(task: DownloadTaskEntity)
+    fun delete(downloadId: String)
+    fun getById(downloadId: String): DownloadTaskEntity?
+    fun getAll(): List<DownloadTaskEntity>
+    fun getByStatus(status: String): List<DownloadTaskEntity>
+    fun deleteAll()
+}

@@ -5,6 +5,7 @@ plugins {
 }
 
 dependencies {
+    implementation(project(":core:models"))
     implementation(project(":core:domain"))
     implementation(project(":core:database"))
     implementation(project(":pkg:storage"))
@@ -38,6 +39,9 @@ android {
     }
     buildFeatures {
         compose = true
+    }
+    composeOptions {
+        kotlinCompilerExtensionVersion = "1.4.6"
     }
     packaging {
         resources {

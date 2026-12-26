@@ -217,8 +217,43 @@ data class DownloadRecord(
 
 @Serializable
 enum class DownloadStatus {
-    PENDING, RUNNING, PAUSED, COMPLETED, FAILED, CANCELLED
+    PENDING, RUNNING, PAUSED, COMPLETED, FAILED, CANCELLED, VERIFYING
 }
+
+/** Download task - persisted download state. */
+@Serializable
+data class DownloadTask(
+    val id: String,
+    val url: String,
+    val fileName: String,
+    val destination: String,
+    val mimeType: String?,
+    val totalBytes: Long,
+    val downloadedBytes: Long,
+    val progressPercent: Int,
+    val downloadSpeed: Long?,
+    val estimatedRemainingSeconds: Long?,
+    val createdAtMillis: Long,
+    val completedAtMillis: Long?,
+    val status: DownloadStatus,
+    val errorMessage: String?,
+    val httpStatus: Int?,
+    val etag: String?,
+    val lastModified: String?,
+    val expectedSha256: String?,
+    val actualSha256: String?,
+    val resumeOffset: Long,
+    val retryCount: Int,
+    val maxRetries: Int,
+)
+
+/** Download task creation parameters. */
+data class DownloadRequest(
+    val url: String,
+    val fileName: String,
+    val destination: String,
+    val expectedSha256: String?,
+)
 
 /** Application visibility state. */
 @Serializable

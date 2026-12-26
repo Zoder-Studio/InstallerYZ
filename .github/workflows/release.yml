@@ -27,20 +27,21 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Set up Android SDK Command-Line Tools
+        uses: ./.github/actions/setup-android-sdk
         with:
           api-level: 35
-          target: android-35
           build-tools: 35.0.0
           platforms: android-35
+          ndk-version: 27.0.12077973
+          cmake-version: 3.22.1
 
       - name: Configure Gradle
         run: |
           chmod +x gradlew
 
       - name: Run unit tests
-        run: ./gradlew :core:models:test :core:domain:test :core:security:test :core:yara:test :installer:engine:test --no-daemon
+        run: ./gradlew :core:models:test :core:domain:test :core:security:test :core:yara:test :installer:engine:test :feature:downloads:test --no-daemon
 
       - name: Run lint checks
         run: ./gradlew lint --no-daemon || true
@@ -107,13 +108,14 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Set up Android SDK Command-Line Tools
+        uses: ./.github/actions/setup-android-sdk
         with:
           api-level: 35
-          target: android-35
           build-tools: 35.0.0
           platforms: android-35
+          ndk-version: 27.0.12077973
+          cmake-version: 3.22.1
 
       - name: Configure Gradle
         run: |

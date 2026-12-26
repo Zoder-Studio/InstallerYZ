@@ -1,11 +1,11 @@
 package com.installeryz.installer.engine
 
 import android.content.Context
+import com.installeryz.core.domain.Installer
+import com.installeryz.core.domain.PackageResolver
+import com.installeryz.core.domain.SecurityAnalyzer
 import com.installeryz.core.database.AppDatabase
 import com.installeryz.core.database.InstallationHistoryEntity
-import com.installeryz.core.domain.Installer
-import com.installeryz.core.domain.SecurityAnalyzer
-import com.installeryz.core.models.EntityId
 import com.installeryz.core.models.InstallationOutcome
 import com.installeryz.core.models.PackageAnalysis
 import com.installeryz.core.models.PackageFormat
@@ -18,10 +18,10 @@ import com.installeryz.core.models.SecurityReport
 import com.installeryz.core.security.SignatureVerifier
 import com.installeryz.core.security.SignatureVerificationResult
 import com.installeryz.core.security.ThreatAggregator
+import com.installeryz.core.yara.YaraNative
 import com.installeryz.installer.provider.api.ProviderCapability as ApiProviderCapability
 import com.installeryz.installer.provider.api.ProviderInfo
 import com.installeryz.installer.provider.api.InstallationProvider
-import com.installeryz.pkg.resolution.PackageResolver
 import com.installeryz.provider.manager.ProviderManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -56,50 +56,43 @@ class InstallerEngine(
 
     private suspend fun executeInstall(source: PackageSource): Result<InstallationOutcome> {
         // 1. Resolve and analyze the package source.
-        val resolveResult = packageResolver.resolve(source.uri ?: "")
+        val resolveResult = packageResolver.resolve(source)
         if (resolveResult is Error) {
             return Result.Error(resolveResult.exception)
         }
-        val resolvedSource: PackageSource = (resolveResult as Success<PackageSource>).data
+        val analysis: PackageAnalysis = (resolveResult as Result.Success<PackageAnalysis>).data
 
-        // 2. Analyze package format and metadata.
-        val analysis = analyzePackage(resolvedSource)
-        if (analysis is Error) {
-            return Result.Error(analysis.exception)
-        }
-        val pkgAnalysis: PackageAnalysis = (analysis as Success<PackageAnalysis>).data
-
-        // 3. Integrity / signature verification.
-        val sigResult = signatureVerifier.verifySignature(resolvedSource.uri ?: "")
+        // 2. Integrity / signature verification.
+        val sigResult = signatureVerifier.verifySignature(source.uri ?: "")
         if (sigResult is Error) {
             return Result.Error(sigResult.exception)
         }
-        val signatureResult: SignatureVerificationResult = (sigResult as Success<SignatureVerificationResult>).data
+        val signatureResult: SignatureVerificationResult = (sigResult as Result.Success<SignatureVerificationResult>).data
         if (!signatureResult.valid) {
             return Result.Error(SecurityRejectionException("Signature verification failed: ${signatureResult.error}"))
         }
 
-        // 4. Security analysis / threat aggregation.
-        val securityResult = securityAnalyzer.analyze(pkgAnalysis)
+        // 3. Security analysis / threat aggregation.
+        val securityResult = securityAnalyzer.analyze(analysis)
         if (securityResult is Error) {
             return Result.Error(securityResult.exception)
         }
-        val securityReport: SecurityReport = (securityResult as Success<SecurityReport>).data
+        val securityReport: SecurityReport = (securityResult as Result.Success<SecurityReport>).data
 
         // CRITICAL findings block installation — no provider fallback can override.
         if (securityReport.isBlocked) {
             persistInstallationRecord(
-                source = resolvedSource,
+                source = source,
                 providerId = "none",
                 succeeded = false,
                 cancelled = false,
                 errorMessage = "Installation blocked: critical threat findings",
-                packageName = pkgAnalysis.packageName,
+                packageName = analysis.packageName,
             )
             return Result.Error(SecurityRejectionException("Installation blocked: critical threat findings"))
         }
 
-        // 5. Select provider supporting required capabilities.
+        // 4. Select provider supporting required capabilities.
         val requiredCaps = setOf(ApiProviderCapability.SPLIT_APK_INSTALL)
         val providerInfo = providerManager.selectProvider(requiredCaps)
             ?: return Result.Error(ProviderUnavailableException("No provider available for required capabilities"))
@@ -107,45 +100,21 @@ class InstallerEngine(
         val provider = providerManager.getProvider(providerInfo.id)
             ?: return Result.Error(ProviderUnavailableException("Provider ${providerInfo.id} not registered"))
 
-        // 6. Install via selected provider.
-        val installResult = provider.install(resolvedSource)
-        if (installResult is Error) {
-            return Result.Error(installResult.exception)
-        }
-        val outcome: InstallationOutcome = (installResult as Success<InstallationOutcome>).data
-
-        // 7. Persist the result.
-        persistInstallationRecord(
-            source = resolvedSource,
-            providerId = provider.id,
-            succeeded = outcome.succeeded,
-            cancelled = outcome.cancelled,
-            errorMessage = outcome.errorMessage,
-            packageName = pkgAnalysis.packageName,
-        )
-
-        return Result.Success(outcome)
-    }
-
-    private suspend fun analyzePackage(source: PackageSource): Result<PackageAnalysis> {
-        return Result.Success(
-            PackageAnalysis(
+        // 5. Install via selected provider.
+        val installResult = provider.install(source)
+        if (installResult is Result.Success) {
+            val outcome = installResult.data
+            // 7. Persist the result.
+            persistInstallationRecord(
                 source = source,
-                format = PackageFormat.APK,
-                sizeInBytes = source.sizeInBytes ?: 0,
-                sha256 = source.expectedHash
-                    ?: com.installeryz.core.models.HashDigest("SHA-256", ""),
-                signatureValid = false,
-                signingCertificateSha256 = null,
-                packageName = null,
-                version = null,
-                osCompatibility = null,
-                splitApks = emptyList(),
-                permissions = emptyList(),
-                isDebuggable = false,
-                analysisTimestampMillis = System.currentTimeMillis(),
+                providerId = provider.id,
+                succeeded = outcome.succeeded,
+                cancelled = outcome.cancelled,
+                errorMessage = outcome.errorMessage,
+                packageName = analysis.packageName,
             )
-        )
+        }
+        return installResult
     }
 
     override suspend fun uninstall(packageName: String): Result<Boolean> {

@@ -5,6 +5,7 @@ plugins {
 }
 
 dependencies {
+    implementation(project(":core:models"))
     implementation(project(":core:common"))
     implementation(project(":core:domain"))
     implementation(platform(libs.androidx.compose.bom))
@@ -37,6 +38,9 @@ android {
     }
     buildFeatures {
         compose = true
+    }
+    composeOptions {
+        kotlinCompilerExtensionVersion = "1.4.6"
     }
     packaging {
         resources {

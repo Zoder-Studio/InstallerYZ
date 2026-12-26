@@ -24,16 +24,17 @@ class InstalledAppRepositoryImpl(private val context: Context) : InstalledAppRep
                 for (appInfo in apps) {
                     try {
                         val packageInfo = pm.getPackageInfo(appInfo.packageName, PackageManager.GET_META_DATA)
+                        val flags = appInfo.flags
                         result.add(InstalledApp(
                             packageName = appInfo.packageName,
                             versionCode = packageInfo.longVersionCode.toInt(),
                             versionName = packageInfo.versionName,
                             appName = appInfo.loadLabel(pm)?.toString(),
-                            iconData = null, // Icons loaded separately via UI
-                            isSystemApp = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0,
-                            installTimeMillis = appInfo.firstInstallTime,
-                            updateTimeMillis = appInfo.lastUpdateTime,
-                            isHidden = (appInfo.flags and ApplicationInfo.FLAG_HIDDEN) != 0,
+                            iconData = null,
+                            isSystemApp = (flags and ApplicationInfo.FLAG_SYSTEM) != 0,
+                            installTimeMillis = 0L,
+                            updateTimeMillis = 0L,
+                            isHidden = false,
                             permissions = packageInfo.requestedPermissions?.toList() ?: emptyList(),
                         ))
                     } catch (e: Exception) {
@@ -53,6 +54,7 @@ class InstalledAppRepositoryImpl(private val context: Context) : InstalledAppRep
                 val pm = context.packageManager
                 val appInfo = pm.getApplicationInfo(packageName, PackageManager.GET_META_DATA)
                 val packageInfo = pm.getPackageInfo(packageName, PackageManager.GET_META_DATA)
+                val flags = appInfo.flags
 
                 Result.Success(InstalledApp(
                     packageName = appInfo.packageName,
@@ -60,10 +62,10 @@ class InstalledAppRepositoryImpl(private val context: Context) : InstalledAppRep
                     versionName = packageInfo.versionName,
                     appName = appInfo.loadLabel(pm)?.toString(),
                     iconData = null,
-                    isSystemApp = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0,
-                    installTimeMillis = appInfo.firstInstallTime,
-                    updateTimeMillis = appInfo.lastUpdateTime,
-                    isHidden = (appInfo.flags and ApplicationInfo.FLAG_HIDDEN) != 0,
+                    isSystemApp = (flags and ApplicationInfo.FLAG_SYSTEM) != 0,
+                    installTimeMillis = 0L,
+                    updateTimeMillis = 0L,
+                    isHidden = false,
                     permissions = packageInfo.requestedPermissions?.toList() ?: emptyList(),
                 ))
             } catch (e: PackageManager.NameNotFoundException) {

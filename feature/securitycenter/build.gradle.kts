@@ -5,6 +5,7 @@ plugins {
 }
 
 dependencies {
+    implementation(project(":core:models"))
     implementation(project(":core:security"))
     implementation(project(":core:yara"))
     implementation(project(":core:database"))
@@ -39,6 +40,9 @@ android {
     }
     buildFeatures {
         compose = true
+    }
+    composeOptions {
+        kotlinCompilerExtensionVersion = "1.4.6"
     }
     packaging {
         resources {

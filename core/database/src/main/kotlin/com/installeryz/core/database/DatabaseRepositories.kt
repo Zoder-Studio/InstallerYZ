@@ -1,7 +1,27 @@
 package com.installeryz.core.database
 
-import com.installeryz.core.domain.*
-import com.installeryz.core.models.*
+import com.installeryz.core.domain.AppHistoryRepository
+import com.installeryz.core.domain.BackupManager
+import com.installeryz.core.domain.DownloadManager
+import com.installeryz.core.domain.DownloadRepository
+import com.installeryz.core.domain.DownloadTask
+import com.installeryz.core.domain.InstallationHistoryRepository
+import com.installeryz.core.domain.InstalledAppRepository
+import com.installeryz.core.domain.SecurityScanRepository
+import com.installeryz.core.domain.YaraRuleSetRepository
+import com.installeryz.core.models.AppHistoryEvent
+import com.installeryz.core.models.AppEventType
+import com.installeryz.core.models.AppVersion
+import com.installeryz.core.models.DownloadStatus
+import com.installeryz.core.models.EntityId
+import com.installeryz.core.models.InstalledApp
+import com.installeryz.core.models.InstallationOutcome
+import com.installeryz.core.models.PackageSource
+import com.installeryz.core.models.Result
+import com.installeryz.core.models.Result.Error
+import com.installeryz.core.models.Result.Success
+import com.installeryz.core.models.SecurityReport
+import com.installeryz.core.models.YaraRuleSet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -77,7 +97,7 @@ class YaraRuleSetRepositoryImpl(private val dao: YaraRuleSetDao) : YaraRuleSetRe
 }
 
 class AppHistoryEventRepositoryImpl(private val dao: AppHistoryEventDao) : AppHistoryRepository {
-    override suspend fun saveAppEvent(event: AppHistoryEvent) =
+    override suspend fun saveAppEvent(event: com.installeryz.core.models.AppHistoryEvent) =
         withContext(Dispatchers.IO) {
             dao.insert(AppHistoryEventEntity(
                 id = event.id,
@@ -112,5 +132,114 @@ class AppHistoryEventRepositoryImpl(private val dao: AppHistoryEventDao) : AppHi
             eventType = AppEventType.valueOf(e.eventType),
             details = e.details,
             timestampMillis = e.timestampMillis,
+        )
+}
+
+class DownloadRepositoryImpl(private val dao: DownloadDao) : DownloadRepository {
+    override suspend fun insert(task: DownloadTask) =
+        withContext(Dispatchers.IO) {
+            dao.insert(DownloadTaskEntity(
+                id = task.id,
+                url = task.url,
+                fileName = task.fileName,
+                destination = task.destination,
+                mimeType = task.mimeType,
+                totalBytes = task.totalBytes,
+                downloadedBytes = task.downloadedBytes,
+                progressPercent = task.progressPercent,
+                downloadSpeed = task.downloadSpeed,
+                estimatedRemainingSeconds = task.estimatedRemainingSeconds,
+                createdAtMillis = task.createdAtMillis,
+                completedAtMillis = task.completedAtMillis,
+                status = task.status.name,
+                errorMessage = task.errorMessage,
+                httpStatus = task.httpStatus,
+                etag = task.etag,
+                lastModified = task.lastModified,
+                expectedSha256 = task.expectedSha256,
+                actualSha256 = task.actualSha256,
+                resumeOffset = task.resumeOffset,
+                retryCount = task.retryCount,
+                maxRetries = task.maxRetries,
+            ))
+        }
+
+    override suspend fun update(task: DownloadTask) =
+        withContext(Dispatchers.IO) {
+            dao.update(DownloadTaskEntity(
+                id = task.id,
+                url = task.url,
+                fileName = task.fileName,
+                destination = task.destination,
+                mimeType = task.mimeType,
+                totalBytes = task.totalBytes,
+                downloadedBytes = task.downloadedBytes,
+                progressPercent = task.progressPercent,
+                downloadSpeed = task.downloadSpeed,
+                estimatedRemainingSeconds = task.estimatedRemainingSeconds,
+                createdAtMillis = task.createdAtMillis,
+                completedAtMillis = task.completedAtMillis,
+                status = task.status.name,
+                errorMessage = task.errorMessage,
+                httpStatus = task.httpStatus,
+                etag = task.etag,
+                lastModified = task.lastModified,
+                expectedSha256 = task.expectedSha256,
+                actualSha256 = task.actualSha256,
+                resumeOffset = task.resumeOffset,
+                retryCount = task.retryCount,
+                maxRetries = task.maxRetries,
+            ))
+        }
+
+    override suspend fun delete(downloadId: String) =
+        withContext(Dispatchers.IO) {
+            dao.delete(downloadId)
+        }
+
+    override suspend fun getById(downloadId: String): DownloadTask? =
+        withContext(Dispatchers.IO) {
+            dao.getById(downloadId)?.let { toDomain(it) }
+        }
+
+    override suspend fun getAll(): List<DownloadTask> =
+        withContext(Dispatchers.IO) {
+            dao.getAll().map { toDomain(it) }
+        }
+
+    override suspend fun getByStatus(status: DownloadStatus): List<DownloadTask> =
+        withContext(Dispatchers.IO) {
+            dao.getByStatus(status.name).map { toDomain(it) }
+        }
+
+    override suspend fun deleteAll() =
+        withContext(Dispatchers.IO) {
+            dao.deleteAll()
+        }
+
+    private fun toDomain(e: DownloadTaskEntity): DownloadTask =
+        DownloadTask(
+            id = e.id,
+            url = e.url,
+            fileName = e.fileName,
+            destination = e.destination,
+            mimeType = e.mimeType,
+            totalBytes = e.totalBytes,
+            downloadedBytes = e.downloadedBytes,
+            progressPercent = e.progressPercent,
+            downloadSpeed = e.downloadSpeed,
+            estimatedRemainingSeconds = e.estimatedRemainingSeconds,
+            createdAtMillis = e.createdAtMillis,
+            completedAtMillis = e.completedAtMillis,
+            status = DownloadStatus.valueOf(e.status),
+            errorMessage = e.errorMessage,
+            httpStatus = e.httpStatus,
+            etag = e.etag,
+            lastModified = e.lastModified,
+            expectedSha256 = e.expectedSha256,
+            actualSha256 = e.actualSha256,
+            resumeOffset = e.resumeOffset,
+            retryCount = e.retryCount,
+            maxRetries = e.maxRetries,
         )
 }

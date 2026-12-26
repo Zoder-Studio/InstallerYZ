@@ -88,3 +88,29 @@ data class AppHistoryEventEntity(
     val details: String?,
     val timestampMillis: Long,
 )
+
+/** Download task entity persisted in SQLite. */
+data class DownloadTaskEntity(
+    val id: String,
+    val url: String,
+    val fileName: String,
+    val destination: String,
+    val mimeType: String?,
+    val totalBytes: Long,
+    val downloadedBytes: Long,
+    val progressPercent: Int,
+    val downloadSpeed: Long?,
+    val estimatedRemainingSeconds: Long?,
+    val createdAtMillis: Long,
+    val completedAtMillis: Long?,
+    val status: String,
+    val errorMessage: String?,
+    val httpStatus: Int?,
+    val etag: String?,
+    val lastModified: String?,
+    val expectedSha256: String?,
+    val actualSha256: String?,
+    val resumeOffset: Long,
+    val retryCount: Int,
+    val maxRetries: Int,
+)

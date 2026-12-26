@@ -65,9 +65,10 @@ class ApkExporterImpl(private val context: Context) : ApkExporter {
         val digest = MessageDigest.getInstance("SHA-256")
         FileInputStream(file).use { input ->
             val buffer = ByteArray(8192)
-            var read: Int
-            while (read = input.read(buffer), read != -1) {
+            var read = input.read(buffer)
+            while (read != -1) {
                 digest.update(buffer, 0, read)
+                read = input.read(buffer)
             }
         }
         val hash = digest.digest()

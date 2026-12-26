@@ -5,6 +5,7 @@ plugins {
 
 dependencies {
     implementation(project(":core:models"))
+    implementation(project(":core:domain"))
     implementation(project(":core:network"))
     implementation(project(":pkg:resolution"))
     implementation(project(":pkg:storage"))

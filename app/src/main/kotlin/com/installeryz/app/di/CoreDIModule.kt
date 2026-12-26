@@ -79,4 +79,12 @@ val CoreDIModule = module {
     single {
         com.installeryz.core.database.AppHistoryEventRepositoryImpl(get<AppDatabase>().appHistoryEventDao())
     }
+
+    // Download Manager - uses database
+    single {
+        com.installeryz.core.database.DownloadRepositoryImpl(get<AppDatabase>().downloadDao())
+    }
+    single {
+        com.installeryz.pkg.downloading.DownloaderImpl(get(), get())
+    }
 }

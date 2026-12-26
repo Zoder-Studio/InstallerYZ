@@ -1,6 +1,7 @@
 package com.installeryz.core.domain
 
 import com.installeryz.core.models.*
+import kotlinx.serialization.Serializable
 
 /** Use case contract: resolve a package source into an analyzed package. */
 interface PackageResolver {
@@ -101,3 +102,70 @@ interface AppHistoryRepository {
     suspend fun getAppEvents(packageName: String?): List<com.installeryz.core.models.AppHistoryEvent>
     suspend fun getAllAppEvents(): List<com.installeryz.core.models.AppHistoryEvent>
 }
+
+/** Use case contract: download manager - orchestrate download tasks. */
+interface DownloadManager {
+    suspend fun addDownload(url: String, fileName: String, destination: String, expectedSha256: String?): Result<DownloadTask>
+    suspend fun getDownload(downloadId: String): Result<DownloadTask>
+    suspend fun getAllDownloads(): Result<List<DownloadTask>>
+    suspend fun pauseDownload(downloadId: String): Result<Unit>
+    suspend fun resumeDownload(downloadId: String): Result<Unit>
+    suspend fun cancelDownload(downloadId: String): Result<Unit>
+    suspend fun retryDownload(downloadId: String): Result<Unit>
+    suspend fun removeDownload(downloadId: String): Result<Unit>
+    suspend fun getDownloadsByStatus(status: DownloadStatus): Result<List<DownloadTask>>
+}
+
+/** Use case contract: download scheduler - WorkManager-based scheduling. */
+interface DownloadScheduler {
+    suspend fun scheduleDownload(downloadId: String)
+    suspend fun cancelScheduledDownload(downloadId: String)
+    suspend fun resumeAllPendingDownloads()
+}
+
+/** Repository contract: download persistence. */
+interface DownloadRepository {
+    suspend fun insert(task: DownloadTask)
+    suspend fun update(task: DownloadTask)
+    suspend fun delete(downloadId: String)
+    suspend fun getById(downloadId: String): DownloadTask?
+    suspend fun getAll(): List<DownloadTask>
+    suspend fun getByStatus(status: DownloadStatus): List<DownloadTask>
+    suspend fun deleteAll()
+}
+
+/** Download task - persisted download state. */
+@Serializable
+data class DownloadTask(
+    val id: String,
+    val url: String,
+    val fileName: String,
+    val destination: String,
+    val mimeType: String?,
+    val totalBytes: Long,
+    val downloadedBytes: Long,
+    val progressPercent: Int,
+    val downloadSpeed: Long?,
+    val estimatedRemainingSeconds: Long?,
+    val createdAtMillis: Long,
+    val completedAtMillis: Long?,
+    val status: DownloadStatus,
+    val errorMessage: String?,
+    val httpStatus: Int?,
+    val etag: String?,
+    val lastModified: String?,
+    val expectedSha256: String?,
+    val actualSha256: String?,
+    val resumeOffset: Long,
+    val retryCount: Int,
+    val maxRetries: Int,
+)
+
+/** Download task creation parameters. */
+data class DownloadRequest(
+    val url: String,
+    val fileName: String,
+    val destination: String,
+    val expectedSha256: String?,
+)
+
