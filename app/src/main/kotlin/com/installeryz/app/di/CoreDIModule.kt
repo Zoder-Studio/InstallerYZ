@@ -17,6 +17,10 @@ import com.installeryz.core.security.SignatureVerifier
 import com.installeryz.core.security.PermissionAnalyzer
 import com.installeryz.core.security.CompatibilityChecker
 import com.installeryz.core.security.ThreatAggregator
+import com.installeryz.feature.backup.BackupEngineImpl
+import com.installeryz.feature.backup.BackupManagerImpl
+import com.installeryz.feature.backup.BackupSchedulerImpl
+import com.installeryz.feature.backup.RestoreEngineImpl
 import com.installeryz.feature.updates.UpdateRepositoryImpl
 import com.installeryz.feature.updates.UpdateSourceProvider
 import com.installeryz.installer.engine.InstallerEngine
@@ -153,6 +157,37 @@ val CoreDIModule = module {
             updateHistoryRepository = get(),
             updateSettingsRepository = get(),
             updateScheduler = get(),
+        )
+    }
+
+    // Backup Manager
+    single {
+        BackupEngineImpl(get())
+    }
+    single {
+        RestoreEngineImpl(get())
+    }
+    single {
+        BackupSchedulerImpl(get())
+    }
+    single {
+        com.installeryz.core.database.BackupHistoryRepositoryImpl(get<AppDatabase>().backupDao())
+    }
+    single {
+        com.installeryz.core.database.RestoreHistoryRepositoryImpl(get<AppDatabase>().restoreDao())
+    }
+    single {
+        com.installeryz.core.database.BackupSettingsRepositoryImpl(get<AppDatabase>().backupSettingsDao())
+    }
+    single {
+        BackupManagerImpl(
+            context = get(),
+            backupEngine = get(),
+            restoreEngine = get(),
+            backupScheduler = get(),
+            backupHistoryRepository = get(),
+            restoreHistoryRepository = get(),
+            backupSettingsRepository = get(),
         )
     }
 }

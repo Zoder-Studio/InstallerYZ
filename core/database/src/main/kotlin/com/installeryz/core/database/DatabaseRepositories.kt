@@ -1,12 +1,15 @@
 package com.installeryz.core.database
 
 import com.installeryz.core.domain.AppHistoryRepository
+import com.installeryz.core.domain.BackupHistoryRepository
 import com.installeryz.core.domain.BackupManager
+import com.installeryz.core.domain.BackupSettingsRepository
 import com.installeryz.core.domain.DownloadManager
 import com.installeryz.core.domain.DownloadRepository
 import com.installeryz.core.domain.DownloadTask
 import com.installeryz.core.domain.InstallationHistoryRepository
 import com.installeryz.core.domain.InstalledAppRepository
+import com.installeryz.core.domain.RestoreHistoryRepository
 import com.installeryz.core.domain.SecurityScanRepository
 import com.installeryz.core.domain.UpdateHistoryRepository
 import com.installeryz.core.domain.UpdateSettingsRepository
@@ -14,11 +17,14 @@ import com.installeryz.core.domain.YaraRuleSetRepository
 import com.installeryz.core.models.AppHistoryEvent
 import com.installeryz.core.models.AppEventType
 import com.installeryz.core.models.AppVersion
+import com.installeryz.core.models.BackupEntry
+import com.installeryz.core.models.BackupSettings
 import com.installeryz.core.models.DownloadStatus
 import com.installeryz.core.models.EntityId
 import com.installeryz.core.models.InstalledApp
 import com.installeryz.core.models.InstallationOutcome
 import com.installeryz.core.models.PackageSource
+import com.installeryz.core.models.RestoreEntry
 import com.installeryz.core.models.Result
 import com.installeryz.core.models.Result.Error
 import com.installeryz.core.models.Result.Success
@@ -336,5 +342,153 @@ class UpdateSettingsRepositoryImpl(private val dao: UpdateSettingsDao) : UpdateS
             lastCheckMillis = e.lastCheckMillis,
             nextCheckMillis = e.nextCheckMillis,
             lastSuccessfulCheckMillis = e.lastSuccessfulCheckMillis,
+        )
+}
+
+
+class BackupHistoryRepositoryImpl(private val dao: BackupDao) : BackupHistoryRepository {
+    override suspend fun saveEntry(entry: BackupEntry) =
+        withContext(Dispatchers.IO) {
+            dao.insert(BackupEntity(
+                backupId = entry.backupId,
+                backupFileName = entry.backupFileName,
+                backupType = entry.backupType,
+                destinationUri = entry.destinationUri,
+                creationTimestampMillis = entry.creationTimestampMillis,
+                packageCount = entry.packageCount,
+                totalSizeBytes = entry.totalSizeBytes,
+                integrityStatus = entry.integrityStatus,
+                encryptionStatus = entry.encryptionStatus,
+                status = entry.status,
+                failureReason = entry.failureReason,
+                appInventory = entry.appInventory,
+                relatedRestoreId = entry.relatedRestoreId,
+            ))
+            Unit
+        }
+
+    override suspend fun getAllEntries(): List<BackupEntry> =
+        withContext(Dispatchers.IO) {
+            dao.getAll().map { toDomain(it) }
+        }
+
+    override suspend fun getEntry(backupId: String): BackupEntry? =
+        withContext(Dispatchers.IO) {
+            dao.getById(backupId)?.let { toDomain(it) }
+        }
+
+    override suspend fun deleteEntry(backupId: String) =
+        withContext(Dispatchers.IO) {
+            dao.deleteById(backupId)
+            Unit
+        }
+
+    override suspend fun deleteAllEntries() =
+        withContext(Dispatchers.IO) {
+            dao.deleteAll()
+            Unit
+        }
+
+    private fun toDomain(e: BackupEntity): BackupEntry =
+        BackupEntry(
+            id = e.id,
+            backupId = e.backupId,
+            backupFileName = e.backupFileName,
+            backupType = e.backupType,
+            destinationUri = e.destinationUri,
+            creationTimestampMillis = e.creationTimestampMillis,
+            packageCount = e.packageCount,
+            totalSizeBytes = e.totalSizeBytes,
+            integrityStatus = e.integrityStatus,
+            encryptionStatus = e.encryptionStatus,
+            status = e.status,
+            failureReason = e.failureReason,
+            appInventory = e.appInventory,
+            relatedRestoreId = e.relatedRestoreId,
+        )
+}
+
+class RestoreHistoryRepositoryImpl(private val dao: RestoreDao) : RestoreHistoryRepository {
+    override suspend fun saveEntry(entry: RestoreEntry) =
+        withContext(Dispatchers.IO) {
+            dao.insert(RestoreEntity(
+                backupId = entry.backupId,
+                packageName = entry.packageName,
+                previousVersionCode = entry.previousVersionCode,
+                previousVersionName = entry.previousVersionName,
+                restoredVersionCode = entry.restoredVersionCode,
+                restoredVersionName = entry.restoredVersionName,
+                verificationResult = entry.verificationResult,
+                installationResult = entry.installationResult,
+                timestampMillis = entry.timestampMillis,
+                errorMessage = entry.errorMessage,
+            ))
+            Unit
+        }
+
+    override suspend fun getAllEntries(): List<RestoreEntry> =
+        withContext(Dispatchers.IO) {
+            dao.getAll().map { toDomain(it) }
+        }
+
+    override suspend fun getEntriesForPackage(packageName: String): List<RestoreEntry> =
+        withContext(Dispatchers.IO) {
+            dao.getByPackageName(packageName).map { toDomain(it) }
+        }
+
+    override suspend fun deleteAllEntries() =
+        withContext(Dispatchers.IO) {
+            dao.deleteAll()
+            Unit
+        }
+
+    private fun toDomain(e: RestoreEntity): RestoreEntry =
+        RestoreEntry(
+            id = e.id,
+            backupId = e.backupId,
+            packageName = e.packageName,
+            previousVersionCode = e.previousVersionCode,
+            previousVersionName = e.previousVersionName,
+            restoredVersionCode = e.restoredVersionCode,
+            restoredVersionName = e.restoredVersionName,
+            verificationResult = e.verificationResult,
+            installationResult = e.installationResult,
+            timestampMillis = e.timestampMillis,
+            errorMessage = e.errorMessage,
+        )
+}
+
+class BackupSettingsRepositoryImpl(private val dao: BackupSettingsDao) : BackupSettingsRepository {
+    override suspend fun saveSettings(settings: BackupSettings) =
+        withContext(Dispatchers.IO) {
+            dao.insert(BackupSettingsEntity(
+                autoBackupEnabled = if (settings.autoBackupEnabled) 1 else 0,
+                backupIntervalHours = settings.backupIntervalHours,
+                backupDestination = settings.backupDestination,
+                maxBackupCount = settings.maxBackupCount,
+                autoCleanupEnabled = if (settings.autoCleanupEnabled) 1 else 0,
+                lastBackupMillis = settings.lastBackupMillis,
+                nextBackupMillis = settings.nextBackupMillis,
+                lastSuccessfulBackupMillis = settings.lastSuccessfulBackupMillis,
+            ))
+            Unit
+        }
+
+    override suspend fun getSettings(): BackupSettings =
+        withContext(Dispatchers.IO) {
+            dao.getSettings()?.let { toDomain(it) }
+                ?: BackupSettings()
+        }
+
+    private fun toDomain(e: BackupSettingsEntity): BackupSettings =
+        BackupSettings(
+            autoBackupEnabled = e.autoBackupEnabled != 0,
+            backupIntervalHours = e.backupIntervalHours,
+            backupDestination = e.backupDestination,
+            maxBackupCount = e.maxBackupCount,
+            autoCleanupEnabled = e.autoCleanupEnabled != 0,
+            lastBackupMillis = e.lastBackupMillis,
+            nextBackupMillis = e.nextBackupMillis,
+            lastSuccessfulBackupMillis = e.lastSuccessfulBackupMillis,
         )
 }

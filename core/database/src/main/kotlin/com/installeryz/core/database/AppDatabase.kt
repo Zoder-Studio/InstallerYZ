@@ -20,6 +20,9 @@ class AppDatabase private constructor(
     private var _downloadDao: DownloadDao? = null
     private var _updateHistoryDao: UpdateHistoryDao? = null
     private var _updateSettingsDao: UpdateSettingsDao? = null
+    private var _backupDao: BackupDao? = null
+    private var _restoreDao: RestoreDao? = null
+    private var _backupSettingsDao: BackupSettingsDao? = null
 
     fun installedAppDao(): InstalledAppDao {
         _installedAppDao ?: run { _installedAppDao = InstalledAppDaoImpl(helper.writableDatabase) }
@@ -66,6 +69,21 @@ class AppDatabase private constructor(
         return _updateSettingsDao!!
     }
 
+    fun backupDao(): BackupDao {
+        _backupDao ?: run { _backupDao = BackupDaoImpl(helper.writableDatabase) }
+        return _backupDao!!
+    }
+
+    fun restoreDao(): RestoreDao {
+        _restoreDao ?: run { _restoreDao = RestoreDaoImpl(helper.writableDatabase) }
+        return _restoreDao!!
+    }
+
+    fun backupSettingsDao(): BackupSettingsDao {
+        _backupSettingsDao ?: run { _backupSettingsDao = BackupSettingsDaoImpl(helper.writableDatabase) }
+        return _backupSettingsDao!!
+    }
+
     companion object {
         @Volatile private var INSTANCE: AppDatabase? = null
 
@@ -81,7 +99,7 @@ class AppDatabase private constructor(
 }
 
 private class AppDatabaseOpenHelper(context: Context) :
-    SQLiteOpenHelper(context, "installeryz.db", null, 3) {
+    SQLiteOpenHelper(context, "installeryz.db", null, 4) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""
@@ -231,6 +249,52 @@ private class AppDatabaseOpenHelper(context: Context) :
                 last_successful_check_millis INTEGER
             )
         """.trimIndent())
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS backups (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                backup_id TEXT NOT NULL,
+                backup_file_name TEXT NOT NULL,
+                backup_type TEXT NOT NULL,
+                destination_uri TEXT,
+                creation_timestamp_millis INTEGER NOT NULL,
+                package_count INTEGER NOT NULL,
+                total_size_bytes INTEGER NOT NULL,
+                integrity_status TEXT NOT NULL DEFAULT 'NOT_VERIFIED',
+                encryption_status TEXT NOT NULL DEFAULT 'NONE',
+                status TEXT NOT NULL DEFAULT 'PENDING',
+                failure_reason TEXT,
+                app_inventory TEXT,
+                related_restore_id TEXT
+            )
+        """.trimIndent())
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS restores (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                backup_id TEXT NOT NULL,
+                package_name TEXT NOT NULL,
+                previous_version_code INTEGER NOT NULL,
+                previous_version_name TEXT,
+                restored_version_code INTEGER NOT NULL,
+                restored_version_name TEXT,
+                verification_result TEXT NOT NULL DEFAULT 'PENDING',
+                installation_result TEXT NOT NULL DEFAULT 'PENDING',
+                timestamp_millis INTEGER NOT NULL,
+                error_message TEXT
+            )
+        """.trimIndent())
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS backup_settings (
+                id INTEGER PRIMARY KEY DEFAULT 1,
+                auto_backup_enabled INTEGER NOT NULL DEFAULT 0,
+                backup_interval_hours INTEGER NOT NULL DEFAULT 24,
+                backup_destination TEXT,
+                max_backup_count INTEGER NOT NULL DEFAULT 10,
+                auto_cleanup_enabled INTEGER NOT NULL DEFAULT 0,
+                last_backup_millis INTEGER,
+                next_backup_millis INTEGER,
+                last_successful_backup_millis INTEGER
+            )
+        """.trimIndent())
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_malware_scans_package ON malware_scans(package_name)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_malware_scans_sha ON malware_scans(sha256_hash)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_malware_detections_scan ON malware_detections(scan_id)")
@@ -243,6 +307,10 @@ private class AppDatabaseOpenHelper(context: Context) :
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_download_created ON download_tasks(created_at_millis)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_update_history_package ON update_history(package_name)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_update_history_timestamp ON update_history(timestamp_millis)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_backups_backup_id ON backups(backup_id)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_backups_timestamp ON backups(creation_timestamp_millis)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_restores_backup_id ON restores(backup_id)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_restores_package ON restores(package_name)")
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -285,6 +353,60 @@ private class AppDatabaseOpenHelper(context: Context) :
                 """.trimIndent())
                 db.execSQL("CREATE INDEX IF NOT EXISTS idx_update_history_package ON update_history(package_name)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS idx_update_history_timestamp ON update_history(timestamp_millis)")
+            } catch (e: Exception) {}
+        }
+        if (oldVersion < 4) {
+            try {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS backups (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        backup_id TEXT NOT NULL,
+                        backup_file_name TEXT NOT NULL,
+                        backup_type TEXT NOT NULL,
+                        destination_uri TEXT,
+                        creation_timestamp_millis INTEGER NOT NULL,
+                        package_count INTEGER NOT NULL,
+                        total_size_bytes INTEGER NOT NULL,
+                        integrity_status TEXT NOT NULL DEFAULT 'NOT_VERIFIED',
+                        encryption_status TEXT NOT NULL DEFAULT 'NONE',
+                        status TEXT NOT NULL DEFAULT 'PENDING',
+                        failure_reason TEXT,
+                        app_inventory TEXT,
+                        related_restore_id TEXT
+                    )
+                """.trimIndent())
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS restores (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        backup_id TEXT NOT NULL,
+                        package_name TEXT NOT NULL,
+                        previous_version_code INTEGER NOT NULL,
+                        previous_version_name TEXT,
+                        restored_version_code INTEGER NOT NULL,
+                        restored_version_name TEXT,
+                        verification_result TEXT NOT NULL DEFAULT 'PENDING',
+                        installation_result TEXT NOT NULL DEFAULT 'PENDING',
+                        timestamp_millis INTEGER NOT NULL,
+                        error_message TEXT
+                    )
+                """.trimIndent())
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS backup_settings (
+                        id INTEGER PRIMARY KEY DEFAULT 1,
+                        auto_backup_enabled INTEGER NOT NULL DEFAULT 0,
+                        backup_interval_hours INTEGER NOT NULL DEFAULT 24,
+                        backup_destination TEXT,
+                        max_backup_count INTEGER NOT NULL DEFAULT 10,
+                        auto_cleanup_enabled INTEGER NOT NULL DEFAULT 0,
+                        last_backup_millis INTEGER,
+                        next_backup_millis INTEGER,
+                        last_successful_backup_millis INTEGER
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS idx_backups_backup_id ON backups(backup_id)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS idx_backups_timestamp ON backups(creation_timestamp_millis)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS idx_restores_backup_id ON restores(backup_id)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS idx_restores_package ON restores(package_name)")
             } catch (e: Exception) {}
         }
     }
@@ -828,4 +950,154 @@ private fun cv(task: DownloadTaskEntity): ContentValues =
         put("resume_offset", task.resumeOffset)
         put("retry_count", task.retryCount)
         put("max_retries", task.maxRetries)
+    }
+
+class BackupDaoImpl(private val db: SQLiteDatabase) : BackupDao {
+    override fun insert(entry: BackupEntity): Long {
+        return db.insert("backups", null, cv(entry))
+    }
+    override fun getAll(): List<BackupEntity> {
+        val c = db.query("backups", null, null, null, null, null, "creation_timestamp_millis DESC")
+        return try {
+            val r = mutableListOf<BackupEntity>()
+            while (c.moveToNext()) r.add(toEntity(c))
+            r
+        } finally { c.close() }
+    }
+    override fun getById(backupId: String): BackupEntity? {
+        val c = db.query("backups", null, "backup_id = ?", arrayOf(backupId), null, null, null)
+        return try {
+            if (c.moveToFirst()) toEntity(c) else null
+        } finally { c.close() }
+    }
+    override fun deleteById(backupId: String): Int {
+        return db.delete("backups", "backup_id = ?", arrayOf(backupId))
+    }
+    override fun deleteAll() { db.delete("backups", null, null) }
+
+    private fun toEntity(c: android.database.Cursor): BackupEntity =
+        BackupEntity(
+            c.getInt(c.getColumnIndexOrThrow("id")),
+            c.getString(c.getColumnIndexOrThrow("backup_id")),
+            c.getString(c.getColumnIndexOrThrow("backup_file_name")),
+            c.getString(c.getColumnIndexOrThrow("backup_type")),
+            c.getString(c.getColumnIndexOrThrow("destination_uri")),
+            c.getLong(c.getColumnIndexOrThrow("creation_timestamp_millis")),
+            c.getInt(c.getColumnIndexOrThrow("package_count")),
+            c.getLong(c.getColumnIndexOrThrow("total_size_bytes")),
+            c.getString(c.getColumnIndexOrThrow("integrity_status")),
+            c.getString(c.getColumnIndexOrThrow("encryption_status")),
+            c.getString(c.getColumnIndexOrThrow("status")),
+            c.getString(c.getColumnIndexOrThrow("failure_reason")),
+            c.getString(c.getColumnIndexOrThrow("app_inventory")),
+            c.getString(c.getColumnIndexOrThrow("related_restore_id")),
+        )
+}
+
+class RestoreDaoImpl(private val db: SQLiteDatabase) : RestoreDao {
+    override fun insert(entry: RestoreEntity): Long {
+        return db.insert("restores", null, cv(entry))
+    }
+    override fun getAll(): List<RestoreEntity> {
+        val c = db.query("restores", null, null, null, null, null, "timestamp_millis DESC")
+        return try {
+            val r = mutableListOf<RestoreEntity>()
+            while (c.moveToNext()) r.add(toEntity(c))
+            r
+        } finally { c.close() }
+    }
+    override fun getByPackageName(packageName: String): List<RestoreEntity> {
+        val c = db.query("restores", null, "package_name = ?", arrayOf(packageName), null, null, "timestamp_millis DESC")
+        return try {
+            val r = mutableListOf<RestoreEntity>()
+            while (c.moveToNext()) r.add(toEntity(c))
+            r
+        } finally { c.close() }
+    }
+    override fun deleteAll() { db.delete("restores", null, null) }
+
+    private fun toEntity(c: android.database.Cursor): RestoreEntity =
+        RestoreEntity(
+            c.getInt(c.getColumnIndexOrThrow("id")),
+            c.getString(c.getColumnIndexOrThrow("backup_id")),
+            c.getString(c.getColumnIndexOrThrow("package_name")),
+            c.getInt(c.getColumnIndexOrThrow("previous_version_code")),
+            c.getString(c.getColumnIndexOrThrow("previous_version_name")),
+            c.getInt(c.getColumnIndexOrThrow("restored_version_code")),
+            c.getString(c.getColumnIndexOrThrow("restored_version_name")),
+            c.getString(c.getColumnIndexOrThrow("verification_result")),
+            c.getString(c.getColumnIndexOrThrow("installation_result")),
+            c.getLong(c.getColumnIndexOrThrow("timestamp_millis")),
+            c.getString(c.getColumnIndexOrThrow("error_message")),
+        )
+}
+
+class BackupSettingsDaoImpl(private val db: SQLiteDatabase) : BackupSettingsDao {
+    override fun insert(settings: BackupSettingsEntity): Long {
+        return db.insertWithOnConflict("backup_settings", null, cv(settings), SQLiteDatabase.CONFLICT_REPLACE)
+    }
+    override fun getSettings(): BackupSettingsEntity? {
+        val c = db.query("backup_settings", null, null, null, null, null, null, "1")
+        return try { if (c.moveToFirst()) toEntity(c) else null } finally { c.close() }
+    }
+    override fun updateSettings(settings: BackupSettingsEntity): Int {
+        return db.update("backup_settings", cv(settings), "id = ?", arrayOf(settings.id.toString()))
+    }
+    override fun deleteAll() { db.delete("backup_settings", null, null) }
+
+    private fun toEntity(c: android.database.Cursor): BackupSettingsEntity =
+        BackupSettingsEntity(
+            c.getInt(c.getColumnIndexOrThrow("id")),
+            c.getInt(c.getColumnIndexOrThrow("auto_backup_enabled")),
+            c.getInt(c.getColumnIndexOrThrow("backup_interval_hours")),
+            c.getString(c.getColumnIndexOrThrow("backup_destination")),
+            c.getInt(c.getColumnIndexOrThrow("max_backup_count")),
+            c.getInt(c.getColumnIndexOrThrow("auto_cleanup_enabled")),
+            c.getString(c.getColumnIndexOrThrow("last_backup_millis"))?.toLongOrNull(),
+            c.getString(c.getColumnIndexOrThrow("next_backup_millis"))?.toLongOrNull(),
+            c.getString(c.getColumnIndexOrThrow("last_successful_backup_millis"))?.toLongOrNull(),
+        )
+}
+
+private fun cv(e: BackupEntity): ContentValues =
+    ContentValues().apply {
+        put("backup_id", e.backupId)
+        put("backup_file_name", e.backupFileName)
+        put("backup_type", e.backupType)
+        put("destination_uri", e.destinationUri)
+        put("creation_timestamp_millis", e.creationTimestampMillis)
+        put("package_count", e.packageCount)
+        put("total_size_bytes", e.totalSizeBytes)
+        put("integrity_status", e.integrityStatus)
+        put("encryption_status", e.encryptionStatus)
+        put("status", e.status)
+        put("failure_reason", e.failureReason)
+        put("app_inventory", e.appInventory)
+        put("related_restore_id", e.relatedRestoreId)
+    }
+
+private fun cv(e: RestoreEntity): ContentValues =
+    ContentValues().apply {
+        put("backup_id", e.backupId)
+        put("package_name", e.packageName)
+        put("previous_version_code", e.previousVersionCode)
+        put("previous_version_name", e.previousVersionName)
+        put("restored_version_code", e.restoredVersionCode)
+        put("restored_version_name", e.restoredVersionName)
+        put("verification_result", e.verificationResult)
+        put("installation_result", e.installationResult)
+        put("timestamp_millis", e.timestampMillis)
+        put("error_message", e.errorMessage)
+    }
+
+private fun cv(s: BackupSettingsEntity): ContentValues =
+    ContentValues().apply {
+        put("auto_backup_enabled", s.autoBackupEnabled)
+        put("backup_interval_hours", s.backupIntervalHours)
+        put("backup_destination", s.backupDestination)
+        put("max_backup_count", s.maxBackupCount)
+        put("auto_cleanup_enabled", s.autoCleanupEnabled)
+        put("last_backup_millis", s.lastBackupMillis?.toString())
+        put("next_backup_millis", s.nextBackupMillis?.toString())
+        put("last_successful_backup_millis", s.lastSuccessfulBackupMillis?.toString())
     }
