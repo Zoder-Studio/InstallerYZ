@@ -14,9 +14,9 @@ inputs:
     required: true
     default: 'android-35'
   ndk-version:
-    description: 'NDK version to install (optional, must match gradle/libs.versions.toml)'
-    required: false
-    default: ''
+    description: 'NDK version to install (required, must match gradle/libs.versions.toml)'
+    required: true
+    default: '27.0.12077973'
   cmake-version:
     description: 'CMake version to install (optional)'
     required: false
@@ -31,7 +31,6 @@ runs:
         set -euo pipefail
 
         # Official Google Android SDK Command-Line Tools download URL
-        # Revision r14 - latest stable as of 2026
         CMDLINE_TOOLS_ZIP="commandlinetools-linux-11076708_latest.zip"
         CMDLINE_TOOLS_URL="https://dl.google.com/android/repository/${CMDLINE_TOOLS_ZIP}"
         # Pinned official SHA-256 checksum verified from Google's distribution
@@ -66,6 +65,10 @@ runs:
 
     - name: Install Android SDK Command-Line Tools
       shell: bash
+      env:
+        API_LEVEL: ${{ inputs.api-level }}
+        BUILD_TOOLS: ${{ inputs.build-tools }}
+        PLATFORMS: ${{ inputs.platforms }}
       run: |
         set -euo pipefail
 
@@ -143,6 +146,9 @@ runs:
 
     - name: Accept SDK licenses and install packages
       shell: bash
+      env:
+        NDK_VERSION: ${{ inputs.ndk-version }}
+        CMAKE_VERSION: ${{ inputs.cmake-version }}
       run: |
         set -euo pipefail
 
@@ -153,11 +159,16 @@ runs:
         SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
 
         # Accept all licenses non-interactively.
-        # Use head to limit yes output and avoid SIGPIPE under set -euo pipefail.
+        # Use printf to generate a finite number of "y" responses, avoiding SIGPIPE
+        # from "yes" when sdkmanager closes stdin early.
         echo "Accepting Android SDK licenses..."
-        yes | head -n 50 | "${SDKMANAGER}" --licenses > /dev/null 2>&1 || {
-          echo "WARNING: SDK license acceptance encountered an error (may be non-fatal)"
-        }
+        printf 'y\n%.0s' $(seq 1 100) | "${SDKMANAGER}" --licenses > /dev/null 2>&1
+        LICENSE_STATUS=${PIPESTATUS[1]}
+        if [ "${LICENSE_STATUS}" -ne 0 ]; then
+          echo "ERROR: SDK license acceptance failed with exit code ${LICENSE_STATUS}"
+          exit 1
+        fi
+        echo "SDK licenses accepted successfully"
 
         # Install required packages
         PACKAGES=(
@@ -169,16 +180,18 @@ runs:
         echo "Installing required SDK packages: ${PACKAGES[*]}"
         "${SDKMANAGER}" "${PACKAGES[@]}"
 
-        # Install NDK if specified (input exposed as INPUT_NDK_VERSION by composite action)
-        if [ -n "${INPUT_NDK_VERSION}" ]; then
-          echo "Installing NDK ${INPUT_NDK_VERSION}..."
-          "${SDKMANAGER}" "ndk;${INPUT_NDK_VERSION}"
+        # Install NDK (required by core/yara for externalNativeBuild)
+        if [ -z "${NDK_VERSION}" ]; then
+          echo "ERROR: NDK_VERSION is not set but NDK is required by core/yara externalNativeBuild"
+          exit 1
         fi
+        echo "Installing NDK ${NDK_VERSION}..."
+        "${SDKMANAGER}" "ndk;${NDK_VERSION}"
 
         # Install CMake if specified
-        if [ -n "${INPUT_CMAKE_VERSION}" ]; then
-          echo "Installing CMake ${INPUT_CMAKE_VERSION}..."
-          "${SDKMANAGER}" "cmake;${INPUT_CMAKE_VERSION}"
+        if [ -n "${CMAKE_VERSION}" ]; then
+          echo "Installing CMake ${CMAKE_VERSION}..."
+          "${SDKMANAGER}" "cmake;${CMAKE_VERSION}"
         fi
 
         echo "SDK packages installed successfully"
@@ -186,6 +199,17 @@ runs:
         # Verify installations
         echo "Installed packages:"
         "${SDKMANAGER}" --list_installed | grep -E "(platform-tools|platforms|build-tools|ndk|cmake)" || true
+
+        # Verify NDK installation
+        if [ ! -d "${ANDROID_HOME}/ndk/${NDK_VERSION}" ]; then
+          echo "ERROR: NDK ${NDK_VERSION} not installed at ${ANDROID_HOME}/ndk/${NDK_VERSION}"
+          exit 1
+        fi
+        if [ ! -f "${ANDROID_HOME}/ndk/${NDK_VERSION}/source.properties" ]; then
+          echo "ERROR: NDK source.properties not found"
+          exit 1
+        fi
+        echo "NDK ${NDK_VERSION} installed and verified"
 
     - name: Add SDK tools to PATH
       shell: bash
