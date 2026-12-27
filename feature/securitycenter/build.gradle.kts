@@ -6,10 +6,12 @@ plugins {
 
 dependencies {
     implementation(project(":core:models"))
+    implementation(project(":core:domain"))
     implementation(project(":core:security"))
     implementation(project(":core:yara"))
     implementation(project(":core:database"))
     implementation(project(":core:network"))
+    implementation(libs.okhttp)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.bundles.composeUi)
     implementation(libs.androidx.activity.compose)

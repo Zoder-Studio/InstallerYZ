@@ -21,6 +21,10 @@ import com.installeryz.feature.backup.BackupEngineImpl
 import com.installeryz.feature.backup.BackupManagerImpl
 import com.installeryz.feature.backup.BackupSchedulerImpl
 import com.installeryz.feature.backup.RestoreEngineImpl
+import com.installeryz.feature.securitycenter.MalwareBazaarClient
+import com.installeryz.feature.securitycenter.RiskAssessmentEngineImpl
+import com.installeryz.feature.securitycenter.SecurityCenterManagerImpl
+import com.installeryz.feature.securitycenter.YaraRuleManagerImpl
 import com.installeryz.feature.updates.UpdateRepositoryImpl
 import com.installeryz.feature.updates.UpdateSourceProvider
 import com.installeryz.installer.engine.InstallerEngine
@@ -188,6 +192,28 @@ val CoreDIModule = module {
             backupHistoryRepository = get(),
             restoreHistoryRepository = get(),
             backupSettingsRepository = get(),
+        )
+    }
+
+    // Security Center
+    single {
+        MalwareBazaarClient()
+    }
+    single {
+        RiskAssessmentEngineImpl()
+    }
+    single {
+        YaraRuleManagerImpl()
+    }
+    single {
+        SecurityCenterManagerImpl(
+            context = get(),
+            securityAnalyzer = get(),
+            riskAssessmentEngine = get(),
+            malwareIntelligenceProvider = get(),
+            yaraRuleManager = get(),
+            securityPolicyRepository = get<com.installeryz.core.database.SecurityPolicyRepositoryImpl>(),
+            securitySettingsRepository = get<com.installeryz.core.database.SecuritySettingsRepositoryImpl>(),
         )
     }
 }

@@ -26,6 +26,9 @@ class AppDatabase private constructor(
     private var _providerPriorityDao: ProviderPriorityDao? = null
     private var _providerSettingsDao: ProviderSettingsDao? = null
     private var _providerOperationDao: ProviderOperationDao? = null
+    private var _securityScanDao: SecurityScanDao? = null
+    private var _securityPolicyDao: SecurityPolicyDao? = null
+    private var _securitySettingsDao: SecuritySettingsDao? = null
 
     fun installedAppDao(): InstalledAppDao {
         _installedAppDao ?: run { _installedAppDao = InstalledAppDaoImpl(helper.writableDatabase) }
@@ -102,6 +105,21 @@ class AppDatabase private constructor(
         return _providerOperationDao!!
     }
 
+    fun securityScanDao(): SecurityScanDao {
+        _securityScanDao ?: run { _securityScanDao = SecurityScanDaoImpl(helper.writableDatabase) }
+        return _securityScanDao!!
+    }
+
+    fun securityPolicyDao(): SecurityPolicyDao {
+        _securityPolicyDao ?: run { _securityPolicyDao = SecurityPolicyDaoImpl(helper.writableDatabase) }
+        return _securityPolicyDao!!
+    }
+
+    fun securitySettingsDao(): SecuritySettingsDao {
+        _securitySettingsDao ?: run { _securitySettingsDao = SecuritySettingsDaoImpl(helper.writableDatabase) }
+        return _securitySettingsDao!!
+    }
+
     companion object {
         @Volatile private var INSTANCE: AppDatabase? = null
 
@@ -117,7 +135,7 @@ class AppDatabase private constructor(
 }
 
 private class AppDatabaseOpenHelper(context: Context) :
-    SQLiteOpenHelper(context, "installeryz.db", null, 5) {
+    SQLiteOpenHelper(context, "installeryz.db", null, 6) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""
@@ -364,6 +382,56 @@ private class AppDatabaseOpenHelper(context: Context) :
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_provider_operations_provider ON provider_operations(provider_id)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_provider_operations_package ON provider_operations(package_name)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_provider_operations_timestamp ON provider_operations(timestamp_millis)")
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS security_scans (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                scan_id TEXT NOT NULL,
+                package_name TEXT,
+                file_path TEXT,
+                sha256 TEXT,
+                file_size INTEGER NOT NULL,
+                risk_level TEXT NOT NULL,
+                risk_score INTEGER NOT NULL,
+                is_blocked INTEGER NOT NULL DEFAULT 0,
+                requires_confirmation INTEGER NOT NULL DEFAULT 0,
+                scan_timestamp_millis INTEGER NOT NULL,
+                scan_duration_millis INTEGER NOT NULL,
+                providers_used TEXT NOT NULL,
+                error_message TEXT,
+                findings_json TEXT
+            )
+        """.trimIndent())
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS security_policy (
+                id INTEGER PRIMARY KEY DEFAULT 1,
+                clean TEXT NOT NULL DEFAULT 'ALLOW',
+                low TEXT NOT NULL DEFAULT 'WARN',
+                medium TEXT NOT NULL DEFAULT 'REQUIRE_CONFIRMATION',
+                high TEXT NOT NULL DEFAULT 'BLOCK',
+                critical TEXT NOT NULL DEFAULT 'BLOCK',
+                unknown TEXT NOT NULL DEFAULT 'REQUIRE_CONFIRMATION',
+                scan_failed TEXT NOT NULL DEFAULT 'BLOCK'
+            )
+        """.trimIndent())
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS security_settings (
+                id INTEGER PRIMARY KEY DEFAULT 1,
+                malware_bazaar_enabled INTEGER NOT NULL DEFAULT 1,
+                yara_local_enabled INTEGER NOT NULL DEFAULT 1,
+                yaraify_enabled INTEGER NOT NULL DEFAULT 0,
+                yaraify_api_key TEXT,
+                auto_scan_downloads INTEGER NOT NULL DEFAULT 1,
+                auto_scan_updates INTEGER NOT NULL DEFAULT 1,
+                auto_scan_backups INTEGER NOT NULL DEFAULT 1,
+                scan_on_install INTEGER NOT NULL DEFAULT 1,
+                security_policy_json TEXT NOT NULL DEFAULT '{}',
+                rule_update_interval_hours INTEGER NOT NULL DEFAULT 24,
+                last_rule_update_millis INTEGER
+            )
+        """.trimIndent())
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_security_scans_scan_id ON security_scans(scan_id)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_security_scans_package ON security_scans(package_name)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_security_scans_timestamp ON security_scans(scan_timestamp_millis)")
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -499,6 +567,60 @@ private class AppDatabaseOpenHelper(context: Context) :
                 db.execSQL("CREATE INDEX IF NOT EXISTS idx_provider_operations_provider ON provider_operations(provider_id)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS idx_provider_operations_package ON provider_operations(package_name)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS idx_provider_operations_timestamp ON provider_operations(timestamp_millis)")
+            } catch (e: Exception) {}
+        }
+        if (oldVersion < 6) {
+            try {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS security_scans (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        scan_id TEXT NOT NULL,
+                        package_name TEXT,
+                        file_path TEXT,
+                        sha256 TEXT,
+                        file_size INTEGER NOT NULL,
+                        risk_level TEXT NOT NULL,
+                        risk_score INTEGER NOT NULL,
+                        is_blocked INTEGER NOT NULL DEFAULT 0,
+                        requires_confirmation INTEGER NOT NULL DEFAULT 0,
+                        scan_timestamp_millis INTEGER NOT NULL,
+                        scan_duration_millis INTEGER NOT NULL,
+                        providers_used TEXT NOT NULL,
+                        error_message TEXT,
+                        findings_json TEXT
+                    )
+                """.trimIndent())
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS security_policy (
+                        id INTEGER PRIMARY KEY DEFAULT 1,
+                        clean TEXT NOT NULL DEFAULT 'ALLOW',
+                        low TEXT NOT NULL DEFAULT 'WARN',
+                        medium TEXT NOT NULL DEFAULT 'REQUIRE_CONFIRMATION',
+                        high TEXT NOT NULL DEFAULT 'BLOCK',
+                        critical TEXT NOT NULL DEFAULT 'BLOCK',
+                        unknown TEXT NOT NULL DEFAULT 'REQUIRE_CONFIRMATION',
+                        scan_failed TEXT NOT NULL DEFAULT 'BLOCK'
+                    )
+                """.trimIndent())
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS security_settings (
+                        id INTEGER PRIMARY KEY DEFAULT 1,
+                        malware_bazaar_enabled INTEGER NOT NULL DEFAULT 1,
+                        yara_local_enabled INTEGER NOT NULL DEFAULT 1,
+                        yaraify_enabled INTEGER NOT NULL DEFAULT 0,
+                        yaraify_api_key TEXT,
+                        auto_scan_downloads INTEGER NOT NULL DEFAULT 1,
+                        auto_scan_updates INTEGER NOT NULL DEFAULT 1,
+                        auto_scan_backups INTEGER NOT NULL DEFAULT 1,
+                        scan_on_install INTEGER NOT NULL DEFAULT 1,
+                        security_policy_json TEXT NOT NULL DEFAULT '{}',
+                        rule_update_interval_hours INTEGER NOT NULL DEFAULT 24,
+                        last_rule_update_millis INTEGER
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS idx_security_scans_scan_id ON security_scans(scan_id)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS idx_security_scans_package ON security_scans(package_name)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS idx_security_scans_timestamp ON security_scans(scan_timestamp_millis)")
             } catch (e: Exception) {}
         }
     }
@@ -1314,4 +1436,146 @@ private fun cv(r: ProviderOperationEntity): ContentValues =
         put("failure_reason", r.failureReason)
         put("was_fallback", r.wasFallback.toInt())
         put("user_selected", r.userSelected.toInt())
+    }
+
+class SecurityScanDaoImpl(private val db: SQLiteDatabase) : SecurityScanDao {
+    override fun insert(scan: SecurityScanEntity): Long {
+        return db.insert("security_scans", null, cv(scan))
+    }
+    override fun getAll(): List<SecurityScanEntity> {
+        val c = db.query("security_scans", null, null, null, null, null, "scan_timestamp_millis DESC")
+        return try {
+            val r = mutableListOf<SecurityScanEntity>()
+            while (c.moveToNext()) r.add(toEntity(c))
+            r
+        } finally { c.close() }
+    }
+    override fun getByPackageName(packageName: String): List<SecurityScanEntity> {
+        val c = db.query("security_scans", null, "package_name = ?", arrayOf(packageName), null, null, "scan_timestamp_millis DESC")
+        return try {
+            val r = mutableListOf<SecurityScanEntity>()
+            while (c.moveToNext()) r.add(toEntity(c))
+            r
+        } finally { c.close() }
+    }
+    override fun deleteAll() { db.delete("security_scans", null, null) }
+
+    private fun toEntity(c: android.database.Cursor): SecurityScanEntity =
+        SecurityScanEntity(
+            c.getInt(c.getColumnIndexOrThrow("id")),
+            c.getString(c.getColumnIndexOrThrow("scan_id")),
+            c.getString(c.getColumnIndexOrThrow("package_name")),
+            c.getString(c.getColumnIndexOrThrow("file_path")),
+            c.getString(c.getColumnIndexOrThrow("sha256")),
+            c.getLong(c.getColumnIndexOrThrow("file_size")),
+            c.getString(c.getColumnIndexOrThrow("risk_level")),
+            c.getInt(c.getColumnIndexOrThrow("risk_score")),
+            c.getInt(c.getColumnIndexOrThrow("is_blocked")),
+            c.getInt(c.getColumnIndexOrThrow("requires_confirmation")),
+            c.getLong(c.getColumnIndexOrThrow("scan_timestamp_millis")),
+            c.getLong(c.getColumnIndexOrThrow("scan_duration_millis")),
+            c.getString(c.getColumnIndexOrThrow("providers_used")),
+            c.getString(c.getColumnIndexOrThrow("error_message")),
+            c.getString(c.getColumnIndexOrThrow("findings_json")),
+        )
+}
+
+class SecurityPolicyDaoImpl(private val db: SQLiteDatabase) : SecurityPolicyDao {
+    override fun insert(policy: SecurityPolicyEntity): Long {
+        return db.insertWithOnConflict("security_policy", null, cv(policy), SQLiteDatabase.CONFLICT_REPLACE)
+    }
+    override fun getPolicy(): SecurityPolicyEntity? {
+        val c = db.query("security_policy", null, null, null, null, null, null, "1")
+        return try { if (c.moveToFirst()) toEntity(c) else null } finally { c.close() }
+    }
+    override fun updatePolicy(policy: SecurityPolicyEntity): Int {
+        return db.update("security_policy", cv(policy), "id = ?", arrayOf(policy.id.toString()))
+    }
+    override fun deleteAll() { db.delete("security_policy", null, null) }
+
+    private fun toEntity(c: android.database.Cursor): SecurityPolicyEntity =
+        SecurityPolicyEntity(
+            c.getInt(c.getColumnIndexOrThrow("id")),
+            c.getString(c.getColumnIndexOrThrow("clean")),
+            c.getString(c.getColumnIndexOrThrow("low")),
+            c.getString(c.getColumnIndexOrThrow("medium")),
+            c.getString(c.getColumnIndexOrThrow("high")),
+            c.getString(c.getColumnIndexOrThrow("critical")),
+            c.getString(c.getColumnIndexOrThrow("unknown")),
+            c.getString(c.getColumnIndexOrThrow("scan_failed")),
+        )
+}
+
+class SecuritySettingsDaoImpl(private val db: SQLiteDatabase) : SecuritySettingsDao {
+    override fun insert(settings: SecuritySettingsEntity): Long {
+        return db.insertWithOnConflict("security_settings", null, cv(settings), SQLiteDatabase.CONFLICT_REPLACE)
+    }
+    override fun getSettings(): SecuritySettingsEntity? {
+        val c = db.query("security_settings", null, null, null, null, null, null, "1")
+        return try { if (c.moveToFirst()) toEntity(c) else null } finally { c.close() }
+    }
+    override fun updateSettings(settings: SecuritySettingsEntity): Int {
+        return db.update("security_settings", cv(settings), "id = ?", arrayOf(settings.id.toString()))
+    }
+    override fun deleteAll() { db.delete("security_settings", null, null) }
+
+    private fun toEntity(c: android.database.Cursor): SecuritySettingsEntity =
+        SecuritySettingsEntity(
+            c.getInt(c.getColumnIndexOrThrow("id")),
+            c.getInt(c.getColumnIndexOrThrow("malware_bazaar_enabled")),
+            c.getInt(c.getColumnIndexOrThrow("yara_local_enabled")),
+            c.getInt(c.getColumnIndexOrThrow("yaraify_enabled")),
+            c.getString(c.getColumnIndexOrThrow("yaraify_api_key")),
+            c.getInt(c.getColumnIndexOrThrow("auto_scan_downloads")),
+            c.getInt(c.getColumnIndexOrThrow("auto_scan_updates")),
+            c.getInt(c.getColumnIndexOrThrow("auto_scan_backups")),
+            c.getInt(c.getColumnIndexOrThrow("scan_on_install")),
+            c.getString(c.getColumnIndexOrThrow("security_policy_json")),
+            c.getInt(c.getColumnIndexOrThrow("rule_update_interval_hours")),
+            c.getString(c.getColumnIndexOrThrow("last_rule_update_millis"))?.toLongOrNull(),
+        )
+}
+
+private fun cv(s: SecurityScanEntity): ContentValues =
+    ContentValues().apply {
+        put("scan_id", s.scanId)
+        put("package_name", s.packageName)
+        put("file_path", s.filePath)
+        put("sha256", s.sha256)
+        put("file_size", s.fileSize)
+        put("risk_level", s.riskLevel)
+        put("risk_score", s.riskScore)
+        put("is_blocked", s.isBlocked.toInt())
+        put("requires_confirmation", s.requiresConfirmation.toInt())
+        put("scan_timestamp_millis", s.scanTimestampMillis)
+        put("scan_duration_millis", s.scanDurationMillis)
+        put("providers_used", s.providersUsed)
+        put("error_message", s.errorMessage)
+        put("findings_json", s.findingsJson)
+    }
+
+private fun cv(p: SecurityPolicyEntity): ContentValues =
+    ContentValues().apply {
+        put("clean", p.clean)
+        put("low", p.low)
+        put("medium", p.medium)
+        put("high", p.high)
+        put("critical", p.critical)
+        put("unknown", p.unknown)
+        put("scan_failed", p.scanFailed)
+    }
+
+private fun cv(s: SecuritySettingsEntity): ContentValues =
+    ContentValues().apply {
+        put("malware_bazaar_enabled", s.malwareBazaarEnabled)
+        put("yara_local_enabled", s.yaraLocalEnabled)
+        put("yaraify_enabled", s.yaraifyEnabled)
+        put("yaraify_api_key", s.yaraifyApiKey)
+        put("auto_scan_downloads", s.autoScanDownloads)
+        put("auto_scan_updates", s.autoScanUpdates)
+        put("auto_scan_backups", s.autoScanBackups)
+        put("scan_on_install", s.scanOnInstall)
+        put("security_policy_json", s.securityPolicyJson)
+        put("rule_update_interval_hours", s.ruleUpdateIntervalHours)
+        put("last_rule_update_millis", s.lastRuleUpdateMillis)
     }

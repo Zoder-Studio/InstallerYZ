@@ -91,3 +91,27 @@ interface ProviderOperationDao {
     fun getByPackageName(packageName: String): List<ProviderOperationEntity>
     fun deleteAll()
 }
+
+/** DAO for security scan operations. */
+interface SecurityScanDao {
+    fun insert(scan: SecurityScanEntity): Long
+    fun getAll(): List<SecurityScanEntity>
+    fun getByPackageName(packageName: String): List<SecurityScanEntity>
+    fun deleteAll()
+}
+
+/** DAO for security policy operations. */
+interface SecurityPolicyDao {
+    fun insert(policy: SecurityPolicyEntity): Long
+    fun getPolicy(): SecurityPolicyEntity?
+    fun updatePolicy(policy: SecurityPolicyEntity): Int
+    fun deleteAll()
+}
+
+/** DAO for security settings operations. */
+interface SecuritySettingsDao {
+    fun insert(settings: SecuritySettingsEntity): Long
+    fun getSettings(): SecuritySettingsEntity?
+    fun updateSettings(settings: SecuritySettingsEntity): Int
+    fun deleteAll()
+}

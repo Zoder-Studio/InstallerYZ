@@ -145,3 +145,50 @@ data class ProviderOperationEntity(
     val wasFallback: Int,
     val userSelected: Int,
 )
+
+/** Security scan entity persisted in SQLite. */
+data class SecurityScanEntity(
+    val id: Int = 0,
+    val scanId: String,
+    val packageName: String?,
+    val filePath: String?,
+    val sha256: String?,
+    val fileSize: Long,
+    val riskLevel: String,
+    val riskScore: Int,
+    val isBlocked: Int,
+    val requiresConfirmation: Int,
+    val scanTimestampMillis: Long,
+    val scanDurationMillis: Long,
+    val providersUsed: String,
+    val errorMessage: String?,
+    val findingsJson: String,
+)
+
+/** Security policy entity persisted in SQLite. */
+data class SecurityPolicyEntity(
+    val id: Int = 0,
+    val clean: String,
+    val low: String,
+    val medium: String,
+    val high: String,
+    val critical: String,
+    val unknown: String,
+    val scanFailed: String,
+)
+
+/** Security settings entity persisted in SQLite. */
+data class SecuritySettingsEntity(
+    val id: Int = 0,
+    val malwareBazaarEnabled: Int,
+    val yaraLocalEnabled: Int,
+    val yaraifyEnabled: Int,
+    val yaraifyApiKey: String?,
+    val autoScanDownloads: Int,
+    val autoScanUpdates: Int,
+    val autoScanBackups: Int,
+    val scanOnInstall: Int,
+    val securityPolicyJson: String,
+    val ruleUpdateIntervalHours: Int,
+    val lastRuleUpdateMillis: Long?,
+)

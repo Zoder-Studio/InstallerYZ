@@ -14,7 +14,7 @@ inputs:
     required: true
     default: 'android-35'
   ndk-version:
-    description: 'NDK version to install (optional)'
+    description: 'NDK version to install (optional, must match gradle/libs.versions.toml)'
     required: false
     default: ''
   cmake-version:
@@ -152,9 +152,12 @@ runs:
 
         SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
 
-        # Accept all licenses non-interactively
+        # Accept all licenses non-interactively.
+        # Use head to limit yes output and avoid SIGPIPE under set -euo pipefail.
         echo "Accepting Android SDK licenses..."
-        yes | "${SDKMANAGER}" --licenses > /dev/null 2>&1 || true
+        yes | head -n 50 | "${SDKMANAGER}" --licenses > /dev/null 2>&1 || {
+          echo "WARNING: SDK license acceptance encountered an error (may be non-fatal)"
+        }
 
         # Install required packages
         PACKAGES=(
@@ -166,16 +169,16 @@ runs:
         echo "Installing required SDK packages: ${PACKAGES[*]}"
         "${SDKMANAGER}" "${PACKAGES[@]}"
 
-        # Install NDK if specified
-        if [ -n "${NDK_VERSION}" ]; then
-          echo "Installing NDK ${NDK_VERSION}..."
-          "${SDKMANAGER}" "ndk;${NDK_VERSION}"
+        # Install NDK if specified (input exposed as INPUT_NDK_VERSION by composite action)
+        if [ -n "${INPUT_NDK_VERSION}" ]; then
+          echo "Installing NDK ${INPUT_NDK_VERSION}..."
+          "${SDKMANAGER}" "ndk;${INPUT_NDK_VERSION}"
         fi
 
         # Install CMake if specified
-        if [ -n "${CMAKE_VERSION}" ]; then
-          echo "Installing CMake ${CMAKE_VERSION}..."
-          "${SDKMANAGER}" "cmake;${CMAKE_VERSION}"
+        if [ -n "${INPUT_CMAKE_VERSION}" ]; then
+          echo "Installing CMake ${INPUT_CMAKE_VERSION}..."
+          "${SDKMANAGER}" "cmake;${INPUT_CMAKE_VERSION}"
         fi
 
         echo "SDK packages installed successfully"

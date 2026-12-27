@@ -17,7 +17,12 @@ import com.installeryz.core.domain.ProviderSelectionMode
 import com.installeryz.core.domain.ProviderFallbackPolicy
 import com.installeryz.core.domain.ProviderConfirmationPolicy
 import com.installeryz.core.domain.RestoreHistoryRepository
+import com.installeryz.core.domain.SecurityPolicyRepository
 import com.installeryz.core.domain.SecurityScanRepository
+import com.installeryz.core.domain.SecuritySettingsRepository
+import com.installeryz.core.models.SecurityPolicy
+import com.installeryz.core.models.SecurityPolicyAction
+import com.installeryz.core.models.SecuritySettings
 import com.installeryz.core.domain.UpdateHistoryRepository
 import com.installeryz.core.domain.UpdateSettingsRepository
 import com.installeryz.core.domain.YaraRuleSetRepository
@@ -577,5 +582,79 @@ class ProviderOperationHistoryRepositoryImpl(private val dao: ProviderOperationD
             failureReason = e.failureReason,
             wasFallback = e.wasFallback != 0,
             userSelected = e.userSelected != 0,
+        )
+}
+
+class SecurityPolicyRepositoryImpl(private val dao: SecurityPolicyDao) : SecurityPolicyRepository {
+    override suspend fun savePolicy(policy: SecurityPolicy) =
+        withContext(Dispatchers.IO) {
+            dao.insert(SecurityPolicyEntity(
+                clean = policy.clean.name,
+                low = policy.low.name,
+                medium = policy.medium.name,
+                high = policy.high.name,
+                critical = policy.critical.name,
+                unknown = policy.unknown.name,
+                scanFailed = policy.scanFailed.name,
+            ))
+            Unit
+        }
+
+    override suspend fun getPolicy(): SecurityPolicy =
+        withContext(Dispatchers.IO) {
+            dao.getPolicy()?.let { toDomain(it) }
+                ?: SecurityPolicy()
+        }
+
+    private fun toDomain(e: SecurityPolicyEntity): SecurityPolicy =
+        SecurityPolicy(
+            clean = SecurityPolicyAction.valueOf(e.clean),
+            low = SecurityPolicyAction.valueOf(e.low),
+            medium = SecurityPolicyAction.valueOf(e.medium),
+            high = SecurityPolicyAction.valueOf(e.high),
+            critical = SecurityPolicyAction.valueOf(e.critical),
+            unknown = SecurityPolicyAction.valueOf(e.unknown),
+            scanFailed = SecurityPolicyAction.valueOf(e.scanFailed),
+        )
+}
+
+class SecuritySettingsRepositoryImpl(private val dao: SecuritySettingsDao) : SecuritySettingsRepository {
+    override suspend fun saveSettings(settings: SecuritySettings) =
+        withContext(Dispatchers.IO) {
+            dao.insert(SecuritySettingsEntity(
+                malwareBazaarEnabled = if (settings.malwareBazaarEnabled) 1 else 0,
+                yaraLocalEnabled = if (settings.yaraLocalEnabled) 1 else 0,
+                yaraifyEnabled = if (settings.yaraifyEnabled) 1 else 0,
+                yaraifyApiKey = settings.yaraifyApiKey,
+                autoScanDownloads = if (settings.autoScanDownloads) 1 else 0,
+                autoScanUpdates = if (settings.autoScanUpdates) 1 else 0,
+                autoScanBackups = if (settings.autoScanBackups) 1 else 0,
+                scanOnInstall = if (settings.scanOnInstall) 1 else 0,
+                securityPolicyJson = "", // Would be JSON serialized
+                ruleUpdateIntervalHours = settings.ruleUpdateIntervalHours,
+                lastRuleUpdateMillis = settings.lastRuleUpdateMillis,
+            ))
+            Unit
+        }
+
+    override suspend fun getSettings(): SecuritySettings =
+        withContext(Dispatchers.IO) {
+            dao.getSettings()?.let { toDomain(it) }
+                ?: SecuritySettings()
+        }
+
+    private fun toDomain(e: SecuritySettingsEntity): SecuritySettings =
+        SecuritySettings(
+            malwareBazaarEnabled = e.malwareBazaarEnabled != 0,
+            yaraLocalEnabled = e.yaraLocalEnabled != 0,
+            yaraifyEnabled = e.yaraifyEnabled != 0,
+            yaraifyApiKey = e.yaraifyApiKey,
+            autoScanDownloads = e.autoScanDownloads != 0,
+            autoScanUpdates = e.autoScanUpdates != 0,
+            autoScanBackups = e.autoScanBackups != 0,
+            scanOnInstall = e.scanOnInstall != 0,
+            securityPolicy = SecurityPolicy(),
+            ruleUpdateIntervalHours = e.ruleUpdateIntervalHours,
+            lastRuleUpdateMillis = e.lastRuleUpdateMillis,
         )
 }
