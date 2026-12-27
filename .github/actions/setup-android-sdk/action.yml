@@ -23,9 +23,10 @@ inputs:
     default: ''
 
 runs:
-  using: 'shell'
+  using: 'composite'
   steps:
     - name: Download Android SDK Command-Line Tools
+      shell: bash
       run: |
         set -euo pipefail
 
@@ -61,89 +62,92 @@ runs:
 
         echo "ZIP archive is valid"
 
-      - name: Install Android SDK Command-Line Tools
-        run: |
-          set -euo pipefail
+    - name: Install Android SDK Command-Line Tools
+      shell: bash
+      run: |
+        set -euo pipefail
 
-          ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/android-sdk}}"
-          export ANDROID_HOME
-          export ANDROID_SDK_ROOT="${ANDROID_HOME}"
+        ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/android-sdk}}"
+        export ANDROID_HOME
+        export ANDROID_SDK_ROOT="${ANDROID_HOME}"
 
-          echo "ANDROID_HOME=${ANDROID_HOME}" >> $GITHUB_ENV
-          echo "ANDROID_SDK_ROOT=${ANDROID_HOME}" >> $GITHUB_ENV
+        echo "ANDROID_HOME=${ANDROID_HOME}" >> $GITHUB_ENV
+        echo "ANDROID_SDK_ROOT=${ANDROID_HOME}" >> $GITHUB_ENV
 
-          # Create SDK directory structure
-          mkdir -p "${ANDROID_HOME}/cmdline-tools"
-          mkdir -p "${ANDROID_HOME}/platform-tools"
-          mkdir -p "${ANDROID_HOME}/platforms"
-          mkdir -p "${ANDROID_HOME}/build-tools"
+        # Create SDK directory structure
+        mkdir -p "${ANDROID_HOME}/cmdline-tools"
+        mkdir -p "${ANDROID_HOME}/platform-tools"
+        mkdir -p "${ANDROID_HOME}/platforms"
+        mkdir -p "${ANDROID_HOME}/build-tools"
 
-          # Extract command-line tools to cmdline-tools/latest/
-          rm -rf "${ANDROID_HOME}/cmdline-tools/latest"
-          mkdir -p "${ANDROID_HOME}/cmdline-tools/latest"
-          unzip -o /tmp/commandlinetools.zip -d "${ANDROID_HOME}/cmdline-tools/latest"
+        # Extract command-line tools to cmdline-tools/latest/
+        rm -rf "${ANDROID_HOME}/cmdline-tools/latest"
+        mkdir -p "${ANDROID_HOME}/cmdline-tools/latest"
+        unzip -o /tmp/commandlinetools.zip -d "${ANDROID_HOME}/cmdline-tools/latest"
 
-          # Verify the structure
-          if [ ! -f "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" ]; then
-            echo "ERROR: sdkmanager not found after extraction"
-            ls -la "${ANDROID_HOME}/cmdline-tools/latest/" || true
-            ls -la "${ANDROID_HOME}/cmdline-tools/latest/bin/" 2>/dev/null || true
-            exit 1
-          fi
+        # Verify the structure
+        if [ ! -f "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" ]; then
+          echo "ERROR: sdkmanager not found after extraction"
+          ls -la "${ANDROID_HOME}/cmdline-tools/latest/" || true
+          ls -la "${ANDROID_HOME}/cmdline-tools/latest/bin/" 2>/dev/null || true
+          exit 1
+        fi
 
-          chmod +x "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
-          chmod +x "${ANDROID_HOME}/cmdline-tools/latest/bin/avdmanager" 2>/dev/null || true
+        chmod +x "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+        chmod +x "${ANDROID_HOME}/cmdline-tools/latest/bin/avdmanager" 2>/dev/null || true
 
-          echo "SDK Manager version:"
-          "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --version
+        echo "SDK Manager version:"
+        "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --version
 
-          echo "SDK installation complete at ${ANDROID_HOME}"
+        echo "SDK installation complete at ${ANDROID_HOME}"
 
-      - name: Accept SDK licenses and install packages
-        run: |
-          set -euo pipefail
+    - name: Accept SDK licenses and install packages
+      shell: bash
+      run: |
+        set -euo pipefail
 
-          ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/android-sdk}}"
-          export ANDROID_HOME
-          export ANDROID_SDK_ROOT="${ANDROID_HOME}"
+        ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/android-sdk}}"
+        export ANDROID_HOME
+        export ANDROID_SDK_ROOT="${ANDROID_HOME}"
 
-          SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+        SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
 
-          # Accept all licenses non-interactively
-          echo "Accepting Android SDK licenses..."
-          yes | "${SDKMANAGER}" --licenses > /dev/null 2>&1 || true
+        # Accept all licenses non-interactively
+        echo "Accepting Android SDK licenses..."
+        yes | "${SDKMANAGER}" --licenses > /dev/null 2>&1 || true
 
-          # Install required packages
-          PACKAGES=(
-            "platform-tools"
-            "platforms;android-35"
-            "build-tools;35.0.0"
-          )
+        # Install required packages
+        PACKAGES=(
+          "platform-tools"
+          "platforms;android-35"
+          "build-tools;35.0.0"
+        )
 
-          echo "Installing required SDK packages: ${PACKAGES[*]}"
-          "${SDKMANAGER}" "${PACKAGES[@]}"
+        echo "Installing required SDK packages: ${PACKAGES[*]}"
+        "${SDKMANAGER}" "${PACKAGES[@]}"
 
-          # Install NDK if specified
-          if [ -n "${NDK_VERSION}" ]; then
-            echo "Installing NDK ${NDK_VERSION}..."
-            "${SDKMANAGER}" "ndk;${NDK_VERSION}"
-          fi
+        # Install NDK if specified
+        if [ -n "${NDK_VERSION}" ]; then
+          echo "Installing NDK ${NDK_VERSION}..."
+          "${SDKMANAGER}" "ndk;${NDK_VERSION}"
+        fi
 
-          # Install CMake if specified
-          if [ -n "${CMAKE_VERSION}" ]; then
-            echo "Installing CMake ${CMAKE_VERSION}..."
-            "${SDKMANAGER}" "cmake;${CMAKE_VERSION}"
-          fi
+        # Install CMake if specified
+        if [ -n "${CMAKE_VERSION}" ]; then
+          echo "Installing CMake ${CMAKE_VERSION}..."
+          "${SDKMANAGER}" "cmake;${CMAKE_VERSION}"
+        fi
 
-          echo "SDK packages installed successfully"
+        echo "SDK packages installed successfully"
 
-          # Verify installations
-          echo "Installed packages:"
-          "${SDKMANAGER}" --list_installed | grep -E "(platform-tools|platforms|build-tools|ndk|cmake)" || true
+        # Verify installations
+        echo "Installed packages:"
+        "${SDKMANAGER}" --list_installed | grep -E "(platform-tools|platforms|build-tools|ndk|cmake)" || true
 
-      - name: Add SDK tools to PATH
-        run: |
-          ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/android-sdk}}"
-          echo "${ANDROID_HOME}/cmdline-tools/latest/bin" >> $GITHUB_PATH
-          echo "${ANDROID_HOME}/platform-tools" >> $GITHUB_PATH
-          echo "${ANDROID_HOME}/emulator" >> $GITHUB_PATH 2>/dev/null || true
+    - name: Add SDK tools to PATH
+      shell: bash
+      run: |
+        ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/android-sdk}}"
+        echo "${ANDROID_HOME}/cmdline-tools/latest/bin" >> $GITHUB_PATH
+        echo "${ANDROID_HOME}/platform-tools" >> $GITHUB_PATH
+        echo "${ANDROID_HOME}/emulator" >> $GITHUB_PATH 2>/dev/null || true
