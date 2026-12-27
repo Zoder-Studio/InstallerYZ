@@ -31,7 +31,6 @@ class ArchiveInspectorImpl(private val context: Context) : ArchiveInspector {
                 } else if (!file.isFile) {
                     Result.Error(IllegalArgumentException("Not a regular file: $archivePath"))
                 } else {
-                    val sha256 = computeSha256(file)
                     val size = file.length()
                     Result.Success(
                         ArchiveInspectionResult(
@@ -243,9 +242,6 @@ class ThreatAggregatorImpl : ThreatAggregator {
     override fun aggregate(findings: List<SecurityFinding>): SecurityReport {
         val critical = findings.filter { it.severity == ThreatSeverity.CRITICAL }
         val high = findings.filter { it.severity == ThreatSeverity.HIGH }
-        val medium = findings.filter { it.severity == ThreatSeverity.MEDIUM }
-        val low = findings.filter { it.severity == ThreatSeverity.LOW }
-        val info = findings.filter { it.severity == ThreatSeverity.INFO }
 
         return SecurityReport(
             packageName = findings.firstOrNull()?.packageName,

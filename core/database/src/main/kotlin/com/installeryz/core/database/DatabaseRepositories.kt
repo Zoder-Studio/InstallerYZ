@@ -83,7 +83,7 @@ class InstallationHistoryRepositoryImpl(private val dao: InstallationHistoryDao)
             cancelled = outcome.cancelled,
             errorMessage = outcome.errorMessage,
             completedAtMillis = outcome.completedAtMillis,
-            sourceUri = outcome.source?.uri,
+            sourceUri = outcome.source.uri,
         ))
 
     override suspend fun getHistory(): List<InstallationOutcome> =

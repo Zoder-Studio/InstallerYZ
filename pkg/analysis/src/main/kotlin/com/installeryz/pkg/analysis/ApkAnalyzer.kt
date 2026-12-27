@@ -41,10 +41,14 @@ class ApkAnalyzer(private val context: Context) {
                 val packageInfo = extractPackageInfo(apkFile)
                 val permissions = extractPermissions(packageInfo)
                 val version = extractVersion(packageInfo)
-                val osCompat = extractOsCompatibility(packageInfo)
                 val abis = extractAbis(apkFile)
                 val packageName = packageInfo.packageName ?: "unknown"
-                val appLabel = extractAppLabel(packageInfo)
+
+                val osCompat = OsCompatibility(
+                    minSdk = packageInfo.applicationInfo?.minSdkVersion?.toInt() ?: 1,
+                    maxSdk = packageInfo.applicationInfo?.targetSdkVersion?.toInt(),
+                    supportedAbis = abis,
+                )
 
                 val analysis = PackageAnalysis(
                     source = source,
@@ -146,7 +150,4 @@ class ApkAnalyzer(private val context: Context) {
         return abis
     }
 
-    private fun extractAppLabel(packageInfo: PackageInfo): String? {
-        return packageInfo.applicationInfo?.loadLabel(context.packageManager)?.toString()
-    }
 }

@@ -10,6 +10,8 @@ dependencies {
     implementation(project(":core:common"))
     implementation(project(":core:security"))
     implementation(libs.kotlinx.coroutines.android)
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.jetbrains.kotlin:kotlin-test-junit:1.7.20")
 }
 
 android {
@@ -17,7 +19,6 @@ android {
     compileSdk = 35
     defaultConfig {
         minSdk = 28
-        targetSdk = 35
         ndk {
             // ABI filters configured via splits block in app module
         }
