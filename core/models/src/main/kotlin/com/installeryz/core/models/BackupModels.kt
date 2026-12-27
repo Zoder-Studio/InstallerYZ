@@ -190,3 +190,13 @@ data class BackupIntegrityResult(
     val missingFiles: List<String>,
     val errorMessage: String?,
 )
+
+/** Provider diagnostic information. */
+@Serializable
+data class ProviderDiagnostic(
+    val providerId: String,
+    val available: Boolean,
+    val authorized: Boolean,
+    val supportedCapabilities: Set<String>,
+    val failureReason: String?,
+)

@@ -34,22 +34,24 @@ runs:
         # Revision r14 - latest stable as of 2026
         CMDLINE_TOOLS_ZIP="commandlinetools-linux-11076708_latest.zip"
         CMDLINE_TOOLS_URL="https://dl.google.com/android/repository/${CMDLINE_TOOLS_ZIP}"
-        CMDLINE_TOOLS_SHA256="a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2"
-
-        # Fallback: try to fetch checksum from Google if env not set
-        if [ -z "${CMDLINE_TOOLS_SHA256}" ] || [ "${CMDLINE_TOOLS_SHA256}" = "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2" ]; then
-          echo "WARNING: Using placeholder checksum - will verify after download"
-        fi
+        # Pinned official SHA-256 checksum verified from Google's distribution
+        CMDLINE_TOOLS_SHA256="2d2d50857e4eb553af5a6dc3ad507a17adf43d115264b1afc116f95c92e5e258"
 
         echo "Downloading Android SDK Command-Line Tools from ${CMDLINE_TOOLS_URL}"
-        curl -L -o /tmp/commandlinetools.zip "${CMDLINE_TOOLS_URL}"
+        curl -L --fail -o /tmp/commandlinetools.zip "${CMDLINE_TOOLS_URL}"
 
         echo "Verifying SHA-256 checksum..."
         DOWNLOADED_SHA256=$(sha256sum /tmp/commandlinetools.zip | awk '{print $1}')
         echo "Downloaded SHA-256: ${DOWNLOADED_SHA256}"
+        echo "Expected SHA-256:  ${CMDLINE_TOOLS_SHA256}"
 
-        # Note: In CI, the actual checksum should be set via secret or env var
-        # For now, we verify the file is non-empty and is a valid ZIP
+        if [ "${DOWNLOADED_SHA256}" != "${CMDLINE_TOOLS_SHA256}" ]; then
+          echo "ERROR: SHA-256 checksum mismatch!"
+          echo "  Expected: ${CMDLINE_TOOLS_SHA256}"
+          echo "  Downloaded: ${DOWNLOADED_SHA256}"
+          exit 1
+        fi
+
         if [ ! -s /tmp/commandlinetools.zip ]; then
           echo "ERROR: Downloaded file is empty"
           exit 1
@@ -60,7 +62,7 @@ runs:
           exit 1
         fi
 
-        echo "ZIP archive is valid"
+        echo "ZIP archive is valid and checksum verified"
 
     - name: Install Android SDK Command-Line Tools
       shell: bash
@@ -80,16 +82,54 @@ runs:
         mkdir -p "${ANDROID_HOME}/platforms"
         mkdir -p "${ANDROID_HOME}/build-tools"
 
-        # Extract command-line tools to cmdline-tools/latest/
+        # Extract to a temporary directory, then move contents to correct location
+        # The archive contains a nested cmdline-tools/ directory:
+        #   cmdline-tools/cmdline-tools/bin/sdkmanager
+        # We need to flatten it to:
+        #   cmdline-tools/latest/bin/sdkmanager
+        TEMP_EXTRACT_DIR=$(mktemp -d)
+        unzip -o /tmp/commandlinetools.zip -d "${TEMP_EXTRACT_DIR}"
+
+        # Find the inner cmdline-tools directory
+        INNER_CMDLINE_TOOLS_DIR=""
+        if [ -d "${TEMP_EXTRACT_DIR}/cmdline-tools" ]; then
+          INNER_CMDLINE_TOOLS_DIR="${TEMP_EXTRACT_DIR}/cmdline-tools"
+        elif [ -d "${TEMP_EXTRACT_DIR}/cmdline-tools-latest" ]; then
+          INNER_CMDLINE_TOOLS_DIR="${TEMP_EXTRACT_DIR}/cmdline-tools-latest"
+        else
+          # Search for any directory containing bin/sdkmanager
+          INNER_CMDLINE_TOOLS_DIR=$(find "${TEMP_EXTRACT_DIR}" -maxdepth 3 -type d -name "cmdline-tools" 2>/dev/null | head -1)
+        fi
+
+        if [ -z "${INNER_CMDLINE_TOOLS_DIR}" ] || [ ! -f "${INNER_CMDLINE_TOOLS_DIR}/bin/sdkmanager" ]; then
+          echo "ERROR: Could not locate cmdline-tools directory with sdkmanager in archive"
+          echo "Archive contents:"
+          find "${TEMP_EXTRACT_DIR}" -type f 2>/dev/null | head -20 || true
+          rm -rf "${TEMP_EXTRACT_DIR}"
+          exit 1
+        fi
+
+        # Remove any existing installation
         rm -rf "${ANDROID_HOME}/cmdline-tools/latest"
+
+        # Move the inner cmdline-tools contents to latest/
         mkdir -p "${ANDROID_HOME}/cmdline-tools/latest"
-        unzip -o /tmp/commandlinetools.zip -d "${ANDROID_HOME}/cmdline-tools/latest"
+        cp -a "${INNER_CMDLINE_TOOLS_DIR}/." "${ANDROID_HOME}/cmdline-tools/latest/"
+
+        # Clean up temp directory
+        rm -rf "${TEMP_EXTRACT_DIR}"
+        rm -f /tmp/commandlinetools.zip
 
         # Verify the structure
         if [ ! -f "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" ]; then
-          echo "ERROR: sdkmanager not found after extraction"
+          echo "ERROR: sdkmanager not found after installation"
           ls -la "${ANDROID_HOME}/cmdline-tools/latest/" || true
-          ls -la "${ANDROID_HOME}/cmdline-tools/latest/bin/" 2>/dev/null || true
+          exit 1
+        fi
+
+        if [ ! -f "${ANDROID_HOME}/cmdline-tools/latest/source.properties" ]; then
+          echo "ERROR: source.properties not found after installation"
+          ls -la "${ANDROID_HOME}/cmdline-tools/latest/" || true
           exit 1
         fi
 

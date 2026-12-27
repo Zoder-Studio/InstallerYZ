@@ -9,6 +9,13 @@ import com.installeryz.core.domain.DownloadRepository
 import com.installeryz.core.domain.DownloadTask
 import com.installeryz.core.domain.InstallationHistoryRepository
 import com.installeryz.core.domain.InstalledAppRepository
+import com.installeryz.core.domain.ProviderSettingsRepository
+import com.installeryz.core.domain.ProviderOperationHistoryRepository
+import com.installeryz.core.domain.ProviderSettings
+import com.installeryz.core.domain.ProviderOperationRecord
+import com.installeryz.core.domain.ProviderSelectionMode
+import com.installeryz.core.domain.ProviderFallbackPolicy
+import com.installeryz.core.domain.ProviderConfirmationPolicy
 import com.installeryz.core.domain.RestoreHistoryRepository
 import com.installeryz.core.domain.SecurityScanRepository
 import com.installeryz.core.domain.UpdateHistoryRepository
@@ -490,5 +497,85 @@ class BackupSettingsRepositoryImpl(private val dao: BackupSettingsDao) : BackupS
             lastBackupMillis = e.lastBackupMillis,
             nextBackupMillis = e.nextBackupMillis,
             lastSuccessfulBackupMillis = e.lastSuccessfulBackupMillis,
+        )
+}
+
+class ProviderSettingsRepositoryImpl(private val dao: ProviderSettingsDao) : ProviderSettingsRepository {
+    override suspend fun saveSettings(settings: ProviderSettings) =
+        withContext(Dispatchers.IO) {
+            dao.insert(ProviderSettingsEntity(
+                selectionMode = settings.selectionMode.name,
+                defaultProviderId = settings.defaultProviderId,
+                fallbackPolicy = settings.fallbackPolicy.name,
+                confirmationPolicy = settings.confirmationPolicy.name,
+            ))
+            Unit
+        }
+
+    override suspend fun getSettings(): ProviderSettings =
+        withContext(Dispatchers.IO) {
+            dao.getSettings()?.let { toDomain(it) }
+                ?: ProviderSettings()
+        }
+
+    private fun toDomain(e: ProviderSettingsEntity): ProviderSettings =
+        ProviderSettings(
+            selectionMode = ProviderSelectionMode.valueOf(e.selectionMode),
+            defaultProviderId = e.defaultProviderId,
+            providerPriorities = emptyList(), // Loaded separately via ProviderPriorityDao
+            fallbackPolicy = ProviderFallbackPolicy.valueOf(e.fallbackPolicy),
+            confirmationPolicy = ProviderConfirmationPolicy.valueOf(e.confirmationPolicy),
+        )
+}
+
+class ProviderOperationHistoryRepositoryImpl(private val dao: ProviderOperationDao) : ProviderOperationHistoryRepository {
+    override suspend fun saveRecord(record: ProviderOperationRecord) =
+        withContext(Dispatchers.IO) {
+            dao.insert(ProviderOperationEntity(
+                operationId = record.id,
+                providerId = record.providerId,
+                packageName = record.packageName,
+                operationType = record.operationType,
+                timestampMillis = record.timestampMillis,
+                result = record.result,
+                failureReason = record.failureReason,
+                wasFallback = if (record.wasFallback) 1 else 0,
+                userSelected = if (record.userSelected) 1 else 0,
+            ))
+            Unit
+        }
+
+    override suspend fun getAllRecords(): List<ProviderOperationRecord> =
+        withContext(Dispatchers.IO) {
+            dao.getAll().map { toDomain(it) }
+        }
+
+    override suspend fun getRecordsForProvider(providerId: String): List<ProviderOperationRecord> =
+        withContext(Dispatchers.IO) {
+            dao.getByProviderId(providerId).map { toDomain(it) }
+        }
+
+    override suspend fun getRecordsForPackage(packageName: String): List<ProviderOperationRecord> =
+        withContext(Dispatchers.IO) {
+            dao.getByPackageName(packageName).map { toDomain(it) }
+        }
+
+    override suspend fun deleteAllRecords() =
+        withContext(Dispatchers.IO) {
+            dao.deleteAll()
+            Unit
+        }
+
+    private fun toDomain(e: ProviderOperationEntity): ProviderOperationRecord =
+        ProviderOperationRecord(
+            id = e.operationId,
+            providerId = e.providerId,
+            packageName = e.packageName,
+            operationType = e.operationType,
+            timestampMillis = e.timestampMillis,
+            result = e.result,
+            failureReason = e.failureReason,
+            wasFallback = e.wasFallback != 0,
+            userSelected = e.userSelected != 0,
         )
 }

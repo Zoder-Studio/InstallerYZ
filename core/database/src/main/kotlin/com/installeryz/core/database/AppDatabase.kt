@@ -23,6 +23,9 @@ class AppDatabase private constructor(
     private var _backupDao: BackupDao? = null
     private var _restoreDao: RestoreDao? = null
     private var _backupSettingsDao: BackupSettingsDao? = null
+    private var _providerPriorityDao: ProviderPriorityDao? = null
+    private var _providerSettingsDao: ProviderSettingsDao? = null
+    private var _providerOperationDao: ProviderOperationDao? = null
 
     fun installedAppDao(): InstalledAppDao {
         _installedAppDao ?: run { _installedAppDao = InstalledAppDaoImpl(helper.writableDatabase) }
@@ -84,6 +87,21 @@ class AppDatabase private constructor(
         return _backupSettingsDao!!
     }
 
+    fun providerPriorityDao(): ProviderPriorityDao {
+        _providerPriorityDao ?: run { _providerPriorityDao = ProviderPriorityDaoImpl(helper.writableDatabase) }
+        return _providerPriorityDao!!
+    }
+
+    fun providerSettingsDao(): ProviderSettingsDao {
+        _providerSettingsDao ?: run { _providerSettingsDao = ProviderSettingsDaoImpl(helper.writableDatabase) }
+        return _providerSettingsDao!!
+    }
+
+    fun providerOperationDao(): ProviderOperationDao {
+        _providerOperationDao ?: run { _providerOperationDao = ProviderOperationDaoImpl(helper.writableDatabase) }
+        return _providerOperationDao!!
+    }
+
     companion object {
         @Volatile private var INSTANCE: AppDatabase? = null
 
@@ -99,7 +117,7 @@ class AppDatabase private constructor(
 }
 
 private class AppDatabaseOpenHelper(context: Context) :
-    SQLiteOpenHelper(context, "installeryz.db", null, 4) {
+    SQLiteOpenHelper(context, "installeryz.db", null, 5) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""
@@ -311,6 +329,41 @@ private class AppDatabaseOpenHelper(context: Context) :
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_backups_timestamp ON backups(creation_timestamp_millis)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_restores_backup_id ON restores(backup_id)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_restores_package ON restores(package_name)")
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS provider_priorities (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                provider_id TEXT NOT NULL,
+                priority INTEGER NOT NULL DEFAULT 0,
+                enabled INTEGER NOT NULL DEFAULT 1
+            )
+        """.trimIndent())
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS provider_settings (
+                id INTEGER PRIMARY KEY DEFAULT 1,
+                selection_mode TEXT NOT NULL DEFAULT 'AUTOMATIC',
+                default_provider_id TEXT,
+                fallback_policy TEXT NOT NULL DEFAULT 'ALLOW_FALLBACK',
+                confirmation_policy TEXT NOT NULL DEFAULT 'CONFIRM_ONLY_UNSAFE'
+            )
+        """.trimIndent())
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS provider_operations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                operation_id TEXT NOT NULL,
+                provider_id TEXT NOT NULL,
+                package_name TEXT NOT NULL,
+                operation_type TEXT NOT NULL,
+                timestamp_millis INTEGER NOT NULL,
+                result TEXT NOT NULL DEFAULT 'success',
+                failure_reason TEXT,
+                was_fallback INTEGER NOT NULL DEFAULT 0,
+                user_selected INTEGER NOT NULL DEFAULT 0
+            )
+        """.trimIndent())
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_provider_priorities_provider ON provider_priorities(provider_id)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_provider_operations_provider ON provider_operations(provider_id)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_provider_operations_package ON provider_operations(package_name)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_provider_operations_timestamp ON provider_operations(timestamp_millis)")
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -407,6 +460,45 @@ private class AppDatabaseOpenHelper(context: Context) :
                 db.execSQL("CREATE INDEX IF NOT EXISTS idx_backups_timestamp ON backups(creation_timestamp_millis)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS idx_restores_backup_id ON restores(backup_id)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS idx_restores_package ON restores(package_name)")
+            } catch (e: Exception) {}
+        }
+        if (oldVersion < 5) {
+            try {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS provider_priorities (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        provider_id TEXT NOT NULL,
+                        priority INTEGER NOT NULL DEFAULT 0,
+                        enabled INTEGER NOT NULL DEFAULT 1
+                    )
+                """.trimIndent())
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS provider_settings (
+                        id INTEGER PRIMARY KEY DEFAULT 1,
+                        selection_mode TEXT NOT NULL DEFAULT 'AUTOMATIC',
+                        default_provider_id TEXT,
+                        fallback_policy TEXT NOT NULL DEFAULT 'ALLOW_FALLBACK',
+                        confirmation_policy TEXT NOT NULL DEFAULT 'CONFIRM_ONLY_UNSAFE'
+                    )
+                """.trimIndent())
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS provider_operations (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        operation_id TEXT NOT NULL,
+                        provider_id TEXT NOT NULL,
+                        package_name TEXT NOT NULL,
+                        operation_type TEXT NOT NULL,
+                        timestamp_millis INTEGER NOT NULL,
+                        result TEXT NOT NULL DEFAULT 'success',
+                        failure_reason TEXT,
+                        was_fallback INTEGER NOT NULL DEFAULT 0,
+                        user_selected INTEGER NOT NULL DEFAULT 0
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS idx_provider_priorities_provider ON provider_priorities(provider_id)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS idx_provider_operations_provider ON provider_operations(provider_id)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS idx_provider_operations_package ON provider_operations(package_name)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS idx_provider_operations_timestamp ON provider_operations(timestamp_millis)")
             } catch (e: Exception) {}
         }
     }
@@ -1100,4 +1192,126 @@ private fun cv(s: BackupSettingsEntity): ContentValues =
         put("last_backup_millis", s.lastBackupMillis?.toString())
         put("next_backup_millis", s.nextBackupMillis?.toString())
         put("last_successful_backup_millis", s.lastSuccessfulBackupMillis?.toString())
+    }
+
+class ProviderPriorityDaoImpl(private val db: SQLiteDatabase) : ProviderPriorityDao {
+    override fun insert(priority: ProviderPriorityEntity): Long {
+        return db.insert("provider_priorities", null, cv(priority))
+    }
+    override fun getAll(): List<ProviderPriorityEntity> {
+        val c = db.query("provider_priorities", null, null, null, null, null, "priority ASC")
+        return try {
+            val r = mutableListOf<ProviderPriorityEntity>()
+            while (c.moveToNext()) r.add(toEntity(c))
+            r
+        } finally { c.close() }
+    }
+    override fun deleteAll() { db.delete("provider_priorities", null, null) }
+    override fun update(priority: ProviderPriorityEntity): Int {
+        return db.update("provider_priorities", cv(priority), "id = ?", arrayOf(priority.id.toString()))
+    }
+
+    private fun toEntity(c: android.database.Cursor): ProviderPriorityEntity =
+        ProviderPriorityEntity(
+            c.getInt(c.getColumnIndexOrThrow("id")),
+            c.getString(c.getColumnIndexOrThrow("provider_id")),
+            c.getInt(c.getColumnIndexOrThrow("priority")),
+            c.getInt(c.getColumnIndexOrThrow("enabled")),
+        )
+}
+
+class ProviderSettingsDaoImpl(private val db: SQLiteDatabase) : ProviderSettingsDao {
+    override fun insert(settings: ProviderSettingsEntity): Long {
+        return db.insertWithOnConflict("provider_settings", null, cv(settings), SQLiteDatabase.CONFLICT_REPLACE)
+    }
+    override fun getSettings(): ProviderSettingsEntity? {
+        val c = db.query("provider_settings", null, null, null, null, null, null, "1")
+        return try { if (c.moveToFirst()) toEntity(c) else null } finally { c.close() }
+    }
+    override fun updateSettings(settings: ProviderSettingsEntity): Int {
+        return db.update("provider_settings", cv(settings), "id = ?", arrayOf(settings.id.toString()))
+    }
+    override fun deleteAll() { db.delete("provider_settings", null, null) }
+
+    private fun toEntity(c: android.database.Cursor): ProviderSettingsEntity =
+        ProviderSettingsEntity(
+            c.getInt(c.getColumnIndexOrThrow("id")),
+            c.getString(c.getColumnIndexOrThrow("selection_mode")),
+            c.getString(c.getColumnIndexOrThrow("default_provider_id")),
+            c.getString(c.getColumnIndexOrThrow("fallback_policy")),
+            c.getString(c.getColumnIndexOrThrow("confirmation_policy")),
+        )
+}
+
+class ProviderOperationDaoImpl(private val db: SQLiteDatabase) : ProviderOperationDao {
+    override fun insert(record: ProviderOperationEntity): Long {
+        return db.insert("provider_operations", null, cv(record))
+    }
+    override fun getAll(): List<ProviderOperationEntity> {
+        val c = db.query("provider_operations", null, null, null, null, null, "timestamp_millis DESC")
+        return try {
+            val r = mutableListOf<ProviderOperationEntity>()
+            while (c.moveToNext()) r.add(toEntity(c))
+            r
+        } finally { c.close() }
+    }
+    override fun getByProviderId(providerId: String): List<ProviderOperationEntity> {
+        val c = db.query("provider_operations", null, "provider_id = ?", arrayOf(providerId), null, null, "timestamp_millis DESC")
+        return try {
+            val r = mutableListOf<ProviderOperationEntity>()
+            while (c.moveToNext()) r.add(toEntity(c))
+            r
+        } finally { c.close() }
+    }
+    override fun getByPackageName(packageName: String): List<ProviderOperationEntity> {
+        val c = db.query("provider_operations", null, "package_name = ?", arrayOf(packageName), null, null, "timestamp_millis DESC")
+        return try {
+            val r = mutableListOf<ProviderOperationEntity>()
+            while (c.moveToNext()) r.add(toEntity(c))
+            r
+        } finally { c.close() }
+    }
+    override fun deleteAll() { db.delete("provider_operations", null, null) }
+
+    private fun toEntity(c: android.database.Cursor): ProviderOperationEntity =
+        ProviderOperationEntity(
+            c.getInt(c.getColumnIndexOrThrow("id")),
+            c.getString(c.getColumnIndexOrThrow("operation_id")),
+            c.getString(c.getColumnIndexOrThrow("provider_id")),
+            c.getString(c.getColumnIndexOrThrow("package_name")),
+            c.getString(c.getColumnIndexOrThrow("operation_type")),
+            c.getLong(c.getColumnIndexOrThrow("timestamp_millis")),
+            c.getString(c.getColumnIndexOrThrow("result")),
+            c.getString(c.getColumnIndexOrThrow("failure_reason")),
+            c.getInt(c.getColumnIndexOrThrow("was_fallback")),
+            c.getInt(c.getColumnIndexOrThrow("user_selected")),
+        )
+}
+
+private fun cv(p: ProviderPriorityEntity): ContentValues =
+    ContentValues().apply {
+        put("provider_id", p.providerId)
+        put("priority", p.priority)
+        put("enabled", p.enabled.toInt())
+    }
+
+private fun cv(s: ProviderSettingsEntity): ContentValues =
+    ContentValues().apply {
+        put("selection_mode", s.selectionMode)
+        put("default_provider_id", s.defaultProviderId)
+        put("fallback_policy", s.fallbackPolicy)
+        put("confirmation_policy", s.confirmationPolicy)
+    }
+
+private fun cv(r: ProviderOperationEntity): ContentValues =
+    ContentValues().apply {
+        put("operation_id", r.operationId)
+        put("provider_id", r.providerId)
+        put("package_name", r.packageName)
+        put("operation_type", r.operationType)
+        put("timestamp_millis", r.timestampMillis)
+        put("result", r.result)
+        put("failure_reason", r.failureReason)
+        put("was_fallback", r.wasFallback.toInt())
+        put("user_selected", r.userSelected.toInt())
     }

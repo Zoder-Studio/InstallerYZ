@@ -66,3 +66,28 @@ interface DownloadDao {
     fun getByStatus(status: String): List<DownloadTaskEntity>
     fun deleteAll()
 }
+
+/** DAO for provider priority operations. */
+interface ProviderPriorityDao {
+    fun insert(priority: ProviderPriorityEntity): Long
+    fun getAll(): List<ProviderPriorityEntity>
+    fun deleteAll()
+    fun update(priority: ProviderPriorityEntity): Int
+}
+
+/** DAO for provider settings operations. */
+interface ProviderSettingsDao {
+    fun insert(settings: ProviderSettingsEntity): Long
+    fun getSettings(): ProviderSettingsEntity?
+    fun updateSettings(settings: ProviderSettingsEntity): Int
+    fun deleteAll()
+}
+
+/** DAO for provider operation history operations. */
+interface ProviderOperationDao {
+    fun insert(record: ProviderOperationEntity): Long
+    fun getAll(): List<ProviderOperationEntity>
+    fun getByProviderId(providerId: String): List<ProviderOperationEntity>
+    fun getByPackageName(packageName: String): List<ProviderOperationEntity>
+    fun deleteAll()
+}

@@ -114,3 +114,34 @@ data class DownloadTaskEntity(
     val retryCount: Int,
     val maxRetries: Int,
 )
+
+/** Provider priority entity persisted in SQLite. */
+data class ProviderPriorityEntity(
+    val id: Int = 0,
+    val providerId: String,
+    val priority: Int,
+    val enabled: Int,
+)
+
+/** Provider settings entity persisted in SQLite. */
+data class ProviderSettingsEntity(
+    val id: Int = 0,
+    val selectionMode: String,
+    val defaultProviderId: String?,
+    val fallbackPolicy: String,
+    val confirmationPolicy: String,
+)
+
+/** Provider operation history entity persisted in SQLite. */
+data class ProviderOperationEntity(
+    val id: Int = 0,
+    val operationId: String,
+    val providerId: String,
+    val packageName: String,
+    val operationType: String,
+    val timestampMillis: Long,
+    val result: String,
+    val failureReason: String?,
+    val wasFallback: Int,
+    val userSelected: Int,
+)
