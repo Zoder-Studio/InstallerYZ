@@ -7,11 +7,16 @@ plugins {
 dependencies {
     implementation(project(":core:models"))
     implementation(project(":core:domain"))
+    implementation(project(":core:database"))
     implementation(project(":core:network"))
+    implementation(project(":installer:engine"))
+    implementation(project(":pkg:downloading"))
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.bundles.composeUi)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.work.runtime)
+    implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
 }

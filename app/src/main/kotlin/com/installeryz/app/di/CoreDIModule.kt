@@ -3,6 +3,10 @@ package com.installeryz.app.di
 import android.content.Context
 import com.installeryz.core.database.AppDatabase
 import com.installeryz.core.datastore.InstallerDataStore
+import com.installeryz.core.domain.UpdateDetectorImpl
+import com.installeryz.core.domain.UpdateManagerImpl
+import com.installeryz.core.domain.UpdateScheduler
+import com.installeryz.core.domain.UpdateVerifierImpl
 import com.installeryz.core.security.ArchiveInspectorImpl
 import com.installeryz.core.security.CompatibilityCheckerImpl
 import com.installeryz.core.security.PermissionAnalyzerImpl
@@ -13,6 +17,8 @@ import com.installeryz.core.security.SignatureVerifier
 import com.installeryz.core.security.PermissionAnalyzer
 import com.installeryz.core.security.CompatibilityChecker
 import com.installeryz.core.security.ThreatAggregator
+import com.installeryz.feature.updates.UpdateRepositoryImpl
+import com.installeryz.feature.updates.UpdateSourceProvider
 import com.installeryz.installer.engine.InstallerEngine
 import com.installeryz.package.analysis.ApkAnalyzer
 import com.installeryz.package.resolution.PackageResolver
@@ -86,5 +92,67 @@ val CoreDIModule = module {
     }
     single {
         com.installeryz.pkg.downloading.DownloaderImpl(get(), get())
+    }
+
+    // Update Manager
+    single {
+        UpdateDetectorImpl(
+            context = get(),
+            installedAppRepository = get(),
+            updateSources = get<UpdateSourceProvider>().getEnabledSources(),
+        )
+    }
+    single {
+        UpdateVerifierImpl(
+            context = get(),
+            packageResolver = get(),
+            securityAnalyzer = get(),
+        )
+    }
+    single {
+        com.installeryz.core.domain.SmartUpdateRecommenderImpl(
+            updateDetector = get(),
+            updateVerifier = get(),
+        )
+    }
+    single {
+        UpdateScheduler(
+            context = get(),
+            updateManager = get(),
+        )
+    }
+    single {
+        UpdateManagerImpl(
+            context = get(),
+            updateDetector = get(),
+            updateVerifier = get(),
+            smartRecommender = get(),
+            downloadManager = get(),
+            installer = get(),
+            updateHistoryRepository = get(),
+            updateSettingsRepository = get(),
+        )
+    }
+    single {
+        com.installeryz.core.database.UpdateHistoryRepositoryImpl(get<AppDatabase>().updateHistoryDao())
+    }
+    single {
+        com.installeryz.core.database.UpdateSettingsRepositoryImpl(get<AppDatabase>().updateSettingsDao())
+    }
+    single {
+        UpdateSourceProvider(get())
+    }
+    single {
+        UpdateRepositoryImpl(
+            context = get(),
+            updateDetector = get(),
+            updateVerifier = get(),
+            smartRecommender = get(),
+            downloadManager = get(),
+            installer = get(),
+            updateHistoryRepository = get(),
+            updateSettingsRepository = get(),
+            updateScheduler = get(),
+        )
     }
 }

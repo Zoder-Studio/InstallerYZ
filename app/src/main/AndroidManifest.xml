@@ -41,6 +41,14 @@
             android:configChanges="orientation|screenSize|uiMode|keyboard|keyboardHidden|navigation"
             android:windowSoftInputMode="adjustResize" />
 
+        <activity
+            android:name="com.installeryz.feature.updates.ui.UpdateManagerActivity"
+            android:exported="false"
+            android:taskAffinity="com.installeryz.app"
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|uiMode|keyboard|keyboardHidden|navigation"
+            android:windowSoftInputMode="adjustResize" />
+
         <activity-alias
             android:name=".LauncherActivityAlias"
             android:targetActivity=".MainActivity"

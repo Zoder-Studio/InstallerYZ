@@ -18,6 +18,8 @@ class AppDatabase private constructor(
     private var _threatIntelligenceDao: ThreatIntelligenceDao? = null
     private var _appHistoryEventDao: AppHistoryEventDao? = null
     private var _downloadDao: DownloadDao? = null
+    private var _updateHistoryDao: UpdateHistoryDao? = null
+    private var _updateSettingsDao: UpdateSettingsDao? = null
 
     fun installedAppDao(): InstalledAppDao {
         _installedAppDao ?: run { _installedAppDao = InstalledAppDaoImpl(helper.writableDatabase) }
@@ -54,6 +56,16 @@ class AppDatabase private constructor(
         return _downloadDao!!
     }
 
+    fun updateHistoryDao(): UpdateHistoryDao {
+        _updateHistoryDao ?: run { _updateHistoryDao = UpdateHistoryDaoImpl(helper.writableDatabase) }
+        return _updateHistoryDao!!
+    }
+
+    fun updateSettingsDao(): UpdateSettingsDao {
+        _updateSettingsDao ?: run { _updateSettingsDao = UpdateSettingsDaoImpl(helper.writableDatabase) }
+        return _updateSettingsDao!!
+    }
+
     companion object {
         @Volatile private var INSTANCE: AppDatabase? = null
 
@@ -69,7 +81,7 @@ class AppDatabase private constructor(
 }
 
 private class AppDatabaseOpenHelper(context: Context) :
-    SQLiteOpenHelper(context, "installeryz.db", null, 2) {
+    SQLiteOpenHelper(context, "installeryz.db", null, 3) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""
@@ -187,6 +199,38 @@ private class AppDatabaseOpenHelper(context: Context) :
                 max_retries INTEGER NOT NULL DEFAULT 0
             )
         """.trimIndent())
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS update_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                package_name TEXT NOT NULL,
+                app_name TEXT,
+                previous_version_code INTEGER NOT NULL,
+                previous_version_name TEXT,
+                new_version_code INTEGER NOT NULL,
+                new_version_name TEXT,
+                source_id TEXT NOT NULL,
+                source_name TEXT NOT NULL,
+                download_status TEXT NOT NULL DEFAULT 'PENDING',
+                verification_status TEXT NOT NULL DEFAULT 'PENDING',
+                installation_status TEXT NOT NULL DEFAULT 'PENDING',
+                timestamp_millis INTEGER NOT NULL,
+                error_message TEXT,
+                sha256 TEXT,
+                download_task_id TEXT
+            )
+        """.trimIndent())
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS update_settings (
+                id INTEGER PRIMARY KEY DEFAULT 1,
+                auto_check_enabled INTEGER NOT NULL DEFAULT 0,
+                check_interval_hours INTEGER NOT NULL DEFAULT 24,
+                check_on_wifi_only INTEGER NOT NULL DEFAULT 1,
+                battery_aware INTEGER NOT NULL DEFAULT 1,
+                last_check_millis INTEGER,
+                next_check_millis INTEGER,
+                last_successful_check_millis INTEGER
+            )
+        """.trimIndent())
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_malware_scans_package ON malware_scans(package_name)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_malware_scans_sha ON malware_scans(sha256_hash)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_malware_detections_scan ON malware_detections(scan_id)")
@@ -197,14 +241,153 @@ private class AppDatabaseOpenHelper(context: Context) :
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_app_history_timestamp ON app_history_events(timestamp_millis)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_download_status ON download_tasks(status)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_download_created ON download_tasks(created_at_millis)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_update_history_package ON update_history(package_name)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_update_history_timestamp ON update_history(timestamp_millis)")
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) {
             try { db.execSQL("ALTER TABLE installed_apps ADD COLUMN is_hidden INTEGER NOT NULL DEFAULT 0") } catch (e: Exception) {}
         }
+        if (oldVersion < 3) {
+            try {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS update_history (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        package_name TEXT NOT NULL,
+                        app_name TEXT,
+                        previous_version_code INTEGER NOT NULL,
+                        previous_version_name TEXT,
+                        new_version_code INTEGER NOT NULL,
+                        new_version_name TEXT,
+                        source_id TEXT NOT NULL,
+                        source_name TEXT NOT NULL,
+                        download_status TEXT NOT NULL DEFAULT 'PENDING',
+                        verification_status TEXT NOT NULL DEFAULT 'PENDING',
+                        installation_status TEXT NOT NULL DEFAULT 'PENDING',
+                        timestamp_millis INTEGER NOT NULL,
+                        error_message TEXT,
+                        sha256 TEXT,
+                        download_task_id TEXT
+                    )
+                """.trimIndent())
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS update_settings (
+                        id INTEGER PRIMARY KEY DEFAULT 1,
+                        auto_check_enabled INTEGER NOT NULL DEFAULT 0,
+                        check_interval_hours INTEGER NOT NULL DEFAULT 24,
+                        check_on_wifi_only INTEGER NOT NULL DEFAULT 1,
+                        battery_aware INTEGER NOT NULL DEFAULT 1,
+                        last_check_millis INTEGER,
+                        next_check_millis INTEGER,
+                        last_successful_check_millis INTEGER
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS idx_update_history_package ON update_history(package_name)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS idx_update_history_timestamp ON update_history(timestamp_millis)")
+            } catch (e: Exception) {}
+        }
     }
 }
+
+class UpdateHistoryDaoImpl(private val db: SQLiteDatabase) : UpdateHistoryDao {
+    override fun insert(entry: UpdateHistoryEntity): Long {
+        return db.insert("update_history", null, cv(entry))
+    }
+    override fun getAll(): List<UpdateHistoryEntity> {
+        val c = db.query("update_history", null, null, null, null, null, "timestamp_millis DESC")
+        return try {
+            val r = mutableListOf<UpdateHistoryEntity>()
+            while (c.moveToNext()) r.add(toEntity(c))
+            r
+        } finally { c.close() }
+    }
+    override fun getByPackageName(packageName: String): List<UpdateHistoryEntity> {
+        val c = db.query("update_history", null, "package_name = ?", arrayOf(packageName), null, null, "timestamp_millis DESC")
+        return try {
+            val r = mutableListOf<UpdateHistoryEntity>()
+            while (c.moveToNext()) r.add(toEntity(c))
+            r
+        } finally { c.close() }
+    }
+    override fun deleteAll() { db.delete("update_history", null, null) }
+
+    private fun toEntity(c: android.database.Cursor): UpdateHistoryEntity =
+        UpdateHistoryEntity(
+            c.getInt(c.getColumnIndexOrThrow("id")),
+            c.getString(c.getColumnIndexOrThrow("package_name")),
+            c.getString(c.getColumnIndexOrThrow("app_name")),
+            c.getInt(c.getColumnIndexOrThrow("previous_version_code")),
+            c.getString(c.getColumnIndexOrThrow("previous_version_name")),
+            c.getInt(c.getColumnIndexOrThrow("new_version_code")),
+            c.getString(c.getColumnIndexOrThrow("new_version_name")),
+            c.getString(c.getColumnIndexOrThrow("source_id")),
+            c.getString(c.getColumnIndexOrThrow("source_name")),
+            c.getString(c.getColumnIndexOrThrow("download_status")),
+            c.getString(c.getColumnIndexOrThrow("verification_status")),
+            c.getString(c.getColumnIndexOrThrow("installation_status")),
+            c.getLong(c.getColumnIndexOrThrow("timestamp_millis")),
+            c.getString(c.getColumnIndexOrThrow("error_message")),
+            c.getString(c.getColumnIndexOrThrow("sha256")),
+            c.getString(c.getColumnIndexOrThrow("download_task_id")),
+        )
+}
+
+class UpdateSettingsDaoImpl(private val db: SQLiteDatabase) : UpdateSettingsDao {
+    override fun insert(settings: UpdateSettingsEntity): Long {
+        return db.insertWithOnConflict("update_settings", null, cv(settings), SQLiteDatabase.CONFLICT_REPLACE)
+    }
+    override fun getSettings(): UpdateSettingsEntity? {
+        val c = db.query("update_settings", null, null, null, null, null, null, "1")
+        return try { if (c.moveToFirst()) toEntity(c) else null } finally { c.close() }
+    }
+    override fun updateSettings(settings: UpdateSettingsEntity): Int {
+        return db.update("update_settings", cv(settings), "id = ?", arrayOf(settings.id.toString()))
+    }
+    override fun deleteAll() { db.delete("update_settings", null, null) }
+
+    private fun toEntity(c: android.database.Cursor): UpdateSettingsEntity =
+        UpdateSettingsEntity(
+            c.getInt(c.getColumnIndexOrThrow("id")),
+            c.getInt(c.getColumnIndexOrThrow("auto_check_enabled")),
+            c.getInt(c.getColumnIndexOrThrow("check_interval_hours")),
+            c.getInt(c.getColumnIndexOrThrow("check_on_wifi_only")),
+            c.getInt(c.getColumnIndexOrThrow("battery_aware")),
+            c.getString(c.getColumnIndexOrThrow("last_check_millis"))?.toLongOrNull(),
+            c.getString(c.getColumnIndexOrThrow("next_check_millis"))?.toLongOrNull(),
+            c.getString(c.getColumnIndexOrThrow("last_successful_check_millis"))?.toLongOrNull(),
+        )
+}
+
+private fun cv(e: UpdateHistoryEntity): ContentValues =
+    ContentValues().apply {
+        put("package_name", e.packageName)
+        put("app_name", e.appName)
+        put("previous_version_code", e.previousVersionCode)
+        put("previous_version_name", e.previousVersionName)
+        put("new_version_code", e.newVersionCode)
+        put("new_version_name", e.newVersionName)
+        put("source_id", e.sourceId)
+        put("source_name", e.sourceName)
+        put("download_status", e.downloadStatus)
+        put("verification_status", e.verificationStatus)
+        put("installation_status", e.installationStatus)
+        put("timestamp_millis", e.timestampMillis)
+        put("error_message", e.errorMessage)
+        put("sha256", e.sha256)
+        put("download_task_id", e.downloadTaskId)
+    }
+
+private fun cv(s: UpdateSettingsEntity): ContentValues =
+    ContentValues().apply {
+        put("auto_check_enabled", s.autoCheckEnabled)
+        put("check_interval_hours", s.checkIntervalHours)
+        put("check_on_wifi_only", s.checkOnWifiOnly)
+        put("battery_aware", s.batteryAware)
+        put("last_check_millis", s.lastCheckMillis?.toString())
+        put("next_check_millis", s.nextCheckMillis?.toString())
+        put("last_successful_check_millis", s.lastSuccessfulCheckMillis?.toString())
+    }
 
 class InstalledAppDaoImpl(private val db: SQLiteDatabase) : InstalledAppDao {
     override fun insert(app: InstalledAppEntity) {

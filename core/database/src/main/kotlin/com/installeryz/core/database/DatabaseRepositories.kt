@@ -8,6 +8,8 @@ import com.installeryz.core.domain.DownloadTask
 import com.installeryz.core.domain.InstallationHistoryRepository
 import com.installeryz.core.domain.InstalledAppRepository
 import com.installeryz.core.domain.SecurityScanRepository
+import com.installeryz.core.domain.UpdateHistoryRepository
+import com.installeryz.core.domain.UpdateSettingsRepository
 import com.installeryz.core.domain.YaraRuleSetRepository
 import com.installeryz.core.models.AppHistoryEvent
 import com.installeryz.core.models.AppEventType
@@ -21,6 +23,8 @@ import com.installeryz.core.models.Result
 import com.installeryz.core.models.Result.Error
 import com.installeryz.core.models.Result.Success
 import com.installeryz.core.models.SecurityReport
+import com.installeryz.core.models.UpdateHistoryEntry
+import com.installeryz.core.models.UpdateSettings
 import com.installeryz.core.models.YaraRuleSet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -241,5 +245,96 @@ class DownloadRepositoryImpl(private val dao: DownloadDao) : DownloadRepository 
             resumeOffset = e.resumeOffset,
             retryCount = e.retryCount,
             maxRetries = e.maxRetries,
+        )
+}
+class UpdateHistoryRepositoryImpl(private val dao: UpdateHistoryDao) : UpdateHistoryRepository {
+    override suspend fun saveEntry(entry: UpdateHistoryEntry) =
+        withContext(Dispatchers.IO) {
+            dao.insert(UpdateHistoryEntity(
+                packageName = entry.packageName,
+                appName = entry.appName,
+                previousVersionCode = entry.previousVersionCode,
+                previousVersionName = entry.previousVersionName,
+                newVersionCode = entry.newVersionCode,
+                newVersionName = entry.newVersionName,
+                sourceId = entry.sourceId,
+                sourceName = entry.sourceName,
+                downloadStatus = entry.downloadStatus,
+                verificationStatus = entry.verificationStatus,
+                installationStatus = entry.installationStatus,
+                timestampMillis = entry.timestampMillis,
+                errorMessage = entry.errorMessage,
+                sha256 = entry.sha256,
+                downloadTaskId = entry.downloadTaskId,
+            ))
+            Unit
+        }
+
+    override suspend fun getAllEntries(): List<UpdateHistoryEntry> =
+        withContext(Dispatchers.IO) {
+            dao.getAll().map { toDomain(it) }
+        }
+
+    override suspend fun getEntriesForPackage(packageName: String): List<UpdateHistoryEntry> =
+        withContext(Dispatchers.IO) {
+            dao.getByPackageName(packageName).map { toDomain(it) }
+        }
+
+    override suspend fun deleteAllEntries() =
+        withContext(Dispatchers.IO) {
+            dao.deleteAll()
+        }
+
+    private fun toDomain(e: UpdateHistoryEntity): UpdateHistoryEntry =
+        UpdateHistoryEntry(
+            id = e.id,
+            packageName = e.packageName,
+            appName = e.appName,
+            previousVersionCode = e.previousVersionCode,
+            previousVersionName = e.previousVersionName,
+            newVersionCode = e.newVersionCode,
+            newVersionName = e.newVersionName,
+            sourceId = e.sourceId,
+            sourceName = e.sourceName,
+            downloadStatus = e.downloadStatus,
+            verificationStatus = e.verificationStatus,
+            installationStatus = e.installationStatus,
+            timestampMillis = e.timestampMillis,
+            errorMessage = e.errorMessage,
+            sha256 = e.sha256,
+            downloadTaskId = e.downloadTaskId,
+        )
+}
+
+class UpdateSettingsRepositoryImpl(private val dao: UpdateSettingsDao) : UpdateSettingsRepository {
+    override suspend fun saveSettings(settings: UpdateSettings) =
+        withContext(Dispatchers.IO) {
+            dao.insert(UpdateSettingsEntity(
+                autoCheckEnabled = if (settings.autoCheckEnabled) 1 else 0,
+                checkIntervalHours = settings.checkIntervalHours,
+                checkOnWifiOnly = if (settings.checkOnWifiOnly) 1 else 0,
+                batteryAware = if (settings.batteryAware) 1 else 0,
+                lastCheckMillis = settings.lastCheckMillis,
+                nextCheckMillis = settings.nextCheckMillis,
+                lastSuccessfulCheckMillis = settings.lastSuccessfulCheckMillis,
+            ))
+            Unit
+        }
+
+    override suspend fun getSettings(): UpdateSettings =
+        withContext(Dispatchers.IO) {
+            dao.getSettings()?.let { toDomain(it) }
+                ?: UpdateSettings()
+        }
+
+    private fun toDomain(e: UpdateSettingsEntity): UpdateSettings =
+        UpdateSettings(
+            autoCheckEnabled = e.autoCheckEnabled != 0,
+            checkIntervalHours = e.checkIntervalHours,
+            checkOnWifiOnly = e.checkOnWifiOnly != 0,
+            batteryAware = e.batteryAware != 0,
+            lastCheckMillis = e.lastCheckMillis,
+            nextCheckMillis = e.nextCheckMillis,
+            lastSuccessfulCheckMillis = e.lastSuccessfulCheckMillis,
         )
 }
