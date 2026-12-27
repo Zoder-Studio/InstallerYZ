@@ -12,8 +12,6 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      matrix:
-        abi: [arm64-v8a, armeabi-v7a, x86, x86_64]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -44,12 +42,12 @@ jobs:
         run: ./gradlew :core:models:test :core:domain:test :core:security:test :core:yara:test :installer:engine:test :feature:downloads:test --no-daemon
 
       - name: Run lint checks
-        run: ./gradlew lint --no-daemon || true
+        run: ./gradlew lint --no-daemon
 
-      - name: Build library modules (ABI ${{ matrix.abi }})
-        run: ./gradlew :core:yara:compile${matrix.abi.capitalize()}DebugKotlin --no-daemon || true
+      - name: Compile Kotlin (ABI-independent)
+        run: ./gradlew :core:yara:compileDebugKotlin --no-daemon
 
-      - name: Build universal debug APK
+      - name: Build universal debug APK (all ABIs via CMake)
         run: ./gradlew :app:assembleDebug --no-daemon -PdebugStoreFile=/tmp/debug.keystore -PdebugStorePassword=android -PdebugKeyAlias=androiddebugkey -PdebugKeyPassword=android
 
       - name: Verify APK exists
@@ -64,8 +62,11 @@ jobs:
           echo "Checking ABI support in APK..."
           mkdir -p /tmp/apk_inspect
           cd /tmp/apk_inspect
-          unzip -o ${{ github.workspace }}/app/build/outputs/apk/debug/app-debug.apk -d . > /dev/null 2>&1 || true
-          ls -la lib/ 2>/dev/null || echo "No lib directory found (may be pure Kotlin APK)"
+          unzip -o "${{ github.workspace }}/app/build/outputs/apk/debug/app-debug.apk" -d . > /dev/null 2>&1 || true
+          echo "Native libraries found:"
+          find lib -name "*.so" 2>/dev/null || echo "No .so files found"
+          echo "ABI directories:"
+          ls -d lib/*/ 2>/dev/null || echo "No ABI directories found"
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
