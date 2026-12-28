@@ -9,8 +9,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Arrangement
@@ -29,7 +31,7 @@ fun SourcePickerScreen(
             topBar = {
                 TopAppBar(
                     title = { Text("Select APK") },
-                    colors = MaterialTheme.topAppBarColors(
+                    colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
                     )
                 )
@@ -52,7 +54,6 @@ fun SourcePickerScreen(
 
                 Button(
                     onClick = {
-                        // Launch file picker via SAF
                         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                             addCategory(Intent.CATEGORY_OPENABLE)
                             type = "application/vnd.android.package-archive"
@@ -61,7 +62,6 @@ fun SourcePickerScreen(
                                 "application/zip",
                             ))
                         }
-                        // Launcher would be provided by the activity
                     },
                 ) {
                     Text("Browse Files")
@@ -71,11 +71,9 @@ fun SourcePickerScreen(
                 )
                 Button(
                     onClick = {
-                        // Launch share/receive intent
                         val intent = Intent(Intent.ACTION_SEND).apply {
                             type = "application/vnd.android.package-archive"
                         }
-                        // Launcher would be provided by the activity
                     },
                 ) {
                     Text("Open Shared File")

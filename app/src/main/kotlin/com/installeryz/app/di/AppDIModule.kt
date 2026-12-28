@@ -27,7 +27,7 @@ val AppDIModule = module {
     single { com.installeryz.core.security.PermissionAnalyzerImpl(get()) as com.installeryz.core.security.PermissionAnalyzer }
     single { com.installeryz.core.security.CompatibilityCheckerImpl(get()) as com.installeryz.core.security.CompatibilityChecker }
     single { com.installeryz.core.security.ThreatAggregatorImpl() as com.installeryz.core.security.ThreatAggregator }
-    single { com.installeryz.core.security.SecurityAnalyzerImpl(get()) as com.installeryz.core.security.SecurityAnalyzer }
+    single { com.installeryz.core.security.SecurityAnalyzerImpl(get()) as com.installeryz.core.domain.SecurityAnalyzer }
 
     // Package resolution
     single { com.installeryz.pkg.resolution.PackageResolver(get()) as com.installeryz.core.domain.PackageResolver }
