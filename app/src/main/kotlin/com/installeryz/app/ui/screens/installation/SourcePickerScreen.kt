@@ -17,7 +17,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.installeryz.app.ui.theme.InstallerYzTheme
@@ -26,6 +25,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/**
+ * Source Picker Screen — allows the user to select an APK file to install.
+ * Supports local file picker (SAF) and share intent integration.
+ */
 @Composable
 fun SourcePickerScreen(
     onPackageSelected: (sourceUri: String) -> Unit,
@@ -35,11 +38,12 @@ fun SourcePickerScreen(
     var shareLauncher by remember { mutableStateOf<ActivityResultLauncher<Intent>>?() }
 
     LauncherEffect(Unit) {
-        // Launchers are initialized in the activity via rememberLauncherForActivityResult
+        // Launchers are initialized in the activity via ViewModel or similar
+        // For now, the launcher is set externally
     }
 
     InstallerYzTheme {
-        Scaffold(
+        androidx.compose.material3.Scaffold(
             topBar = {
                 TopAppBar(
                     title = { Text("Select APK") },
@@ -54,39 +58,38 @@ fun SourcePickerScreen(
                     .fillMaxSize()
                     .padding(innerPadding),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
             ) {
                 Text(
                     text = "Select an APK file to install",
                     style = MaterialTheme.typography.titleLarge,
                 )
-                Spacer(
+                androidx.compose.foundation.layout.Spacer(
                     modifier = Modifier.height(24.dp)
                 )
 
                 Button(
                     onClick = {
+                        // Launch file picker via SAF
                         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                             addCategory(Intent.CATEGORY_OPENABLE)
                             type = "application/vnd.android.package-archive"
-                            putExtra(
-                                Intent.EXTRA_MIME_TYPES,
-                                arrayOf(
-                                    "application/vnd.android.package-archive",
-                                    "application/zip",
-                                )
-                            )
+                            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf(
+                                "application/vnd.android.package-archive",
+                                "application/zip",
+                            ))
                         }
                         pickerLauncher?.launch(intent)
                     },
                 ) {
                     Text("Browse Files")
                 }
-                Spacer(
+                androidx.compose.foundation.layout.Spacer(
                     modifier = Modifier.height(12.dp)
                 )
                 Button(
                     onClick = {
+                        // Launch share/receive intent
                         val intent = Intent(Intent.ACTION_SEND).apply {
                             type = "application/vnd.android.package-archive"
                         }
@@ -100,12 +103,18 @@ fun SourcePickerScreen(
     }
 }
 
+/**
+ * Provides the activity result launchers to the SourcePickerScreen.
+ * This composable should be placed in the activity where the launchers
+ * have access to the Activity context.
+ */
 @Composable
 fun SourcePickerLaunchers(
     onActivityResult: (requestCode: Int, resultCode: Int, data: android.content.Intent?) -> Unit,
     onPackageSelected: (sourceUri: String) -> Unit,
     onError: (message: String) -> Unit,
 ) {
+    // File picker result launcher
     var pickerLauncher by remember { mutableStateOf<ActivityResultLauncher<Intent>>?() }
     pickerLauncher = remember {
         ActivityResultLauncher(
@@ -120,6 +129,7 @@ fun SourcePickerLaunchers(
         )
     }
 
+    // Share intent result launcher
     var shareLauncher by remember { mutableStateOf<ActivityResultLauncher<Intent>>?() }
     shareLauncher = remember {
         ActivityResultLauncher(
@@ -134,9 +144,13 @@ fun SourcePickerLaunchers(
         )
     }
 
-    Spacer(modifier = Modifier.fillMaxSize())
+    // Empty content - launchers are registered via side effect
+    androidx.compose.foundation.layout.Spacer(modifier = Modifier.fillMaxSize())
 }
 
+/**
+ * Simple coroutine scope wrapper for composables.
+ */
 private fun rememberCoroutineScope(): CoroutineScope = remember {
     CoroutineScope(Dispatchers.Main.immediate)
 }

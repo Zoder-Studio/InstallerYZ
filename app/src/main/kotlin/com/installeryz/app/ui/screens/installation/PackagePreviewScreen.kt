@@ -1,11 +1,18 @@
 package com.installeryz.app.ui.screens.installation
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Spacer
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.installeryz.app.ui.theme.InstallerYzTheme
 import com.installeryz.core.models.PackageSource
 
@@ -30,11 +37,11 @@ fun PackagePreviewScreen(
                 )
             }
         ) { innerPadding ->
-            androidx.compose.foundation.layout.Column(
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
-                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
                     text = packageName,
@@ -80,18 +87,18 @@ fun PackagePreviewScreen(
                 }
 
                 if (isDebuggable) {
-                    Spacer(
+                    androidx.compose.foundation.layout.Spacer(
                         modifier = Modifier.height(16.dp)
                     )
                     Text(
-                        text = "\u26A0 Debuggable build",
+                        text = "⚠️ Debuggable build",
                         style = MaterialTheme.typography.bodySmall.copy(
                             color = MaterialTheme.colorScheme.error
                         ),
                     )
                 }
 
-                Spacer(
+                androidx.compose.foundation.layout.Spacer(
                     modifier = Modifier.height(32.dp)
                 )
 

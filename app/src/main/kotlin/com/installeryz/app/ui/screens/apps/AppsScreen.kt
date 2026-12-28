@@ -22,15 +22,11 @@ fun AppsScreen() {
                 )
             }
         ) { innerPadding ->
-            androidx.compose.foundation.layout.Column(
+            Text(
+                text = "Application Manager",
                 modifier = Modifier.padding(innerPadding),
-                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    text = "Application Manager",
-                    style = androidx.compose.material3.MaterialTheme.typography.titleLarge
-                )
-            }
+                style = androidx.compose.material3.MaterialTheme.typography.titleLarge
+            )
         }
     }
 }
