@@ -66,7 +66,6 @@ android {
     kotlinOptions {
         jvmTarget = "1.8"
         freeCompilerArgs += "-Xskip-metadata-version-check"
-        freeCompilerArgs += "-Xsuppress-kotlin-version-compatibility-check"
     }
     buildFeatures {
         compose = true

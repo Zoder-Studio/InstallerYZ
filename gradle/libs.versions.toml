@@ -1,7 +1,7 @@
 [versions]
 # Gradle / Android Gradle Plugin
 agp = "8.5.2"
-kotlin = "1.7.20"
+kotlin = "1.9.23"
 
 # Kotlin libraries
 kotlinxCoroutines = "1.10.2"
@@ -47,10 +47,10 @@ robolectric = "4.11"
 [plugins]
 androidApplication = "com.android.application:8.5.2"
 androidLibrary = "com.android.library:8.5.2"
-kotlinAndroid = "org.jetbrains.kotlin.android:1.7.20"
-kotlinJvm = "org.jetbrains.kotlin.jvm:1.7.20"
-kotlinKapt = "org.jetbrains.kotlin.kapt:1.7.20"
-kotlinSerialization = "org.jetbrains.kotlin.plugin.serialization:1.7.20"
+kotlinAndroid = "org.jetbrains.kotlin.android:1.9.23"
+kotlinJvm = "org.jetbrains.kotlin.jvm:1.9.23"
+kotlinKapt = "org.jetbrains.kotlin.kapt:1.9.23"
+kotlinSerialization = "org.jetbrains.kotlin.plugin.serialization:1.9.23"
 
 [libraries]
 # Kotlin
