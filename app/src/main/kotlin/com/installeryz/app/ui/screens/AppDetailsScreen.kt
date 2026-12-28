@@ -23,7 +23,7 @@ fun AppDetailsScreen(packageName: String) {
         ) { innerPadding ->
             androidx.compose.foundation.layout.Column(
                 modifier = Modifier.padding(innerPadding),
-                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
+                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
             ) {
                 Text(
                     text = "App Details: $packageName",

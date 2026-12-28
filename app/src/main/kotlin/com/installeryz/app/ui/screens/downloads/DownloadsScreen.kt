@@ -6,7 +6,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.installeryz.app.ui.theme.InstallerYzTheme
 
 @Composable
@@ -22,15 +21,11 @@ fun DownloadsScreen() {
                 )
             }
         ) { innerPadding ->
-            androidx.compose.foundation.layout.Column(
+            Text(
+                text = "Download Manager",
                 modifier = Modifier.padding(innerPadding),
-                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    text = "Download Manager",
-                    style = androidx.compose.material3.MaterialTheme.typography.titleLarge
-                )
-            }
+                style = androidx.compose.material3.MaterialTheme.typography.titleLarge
+            )
         }
     }
 }

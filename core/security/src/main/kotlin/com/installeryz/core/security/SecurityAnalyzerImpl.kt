@@ -13,8 +13,8 @@ import kotlinx.coroutines.withContext
 /** Performs security analysis on a package using available security contracts. */
 class SecurityAnalyzerImpl(private val context: Context) : SecurityAnalyzer {
 
-    override suspend fun analyze(analysis: PackageAnalysis): Result<SecurityReport> =
-        withContext(Dispatchers.IO) {
+    override suspend fun analyze(analysis: PackageAnalysis): Result<SecurityReport> {
+        return withContext(Dispatchers.IO) {
             try {
                 // Aggregate security findings from available analyzers
                 val findings = mutableListOf<com.installeryz.core.models.SecurityFinding>()
@@ -159,4 +159,5 @@ class SecurityAnalyzerImpl(private val context: Context) : SecurityAnalyzer {
                 Result.Error(e)
             }
         }
+    }
 }
