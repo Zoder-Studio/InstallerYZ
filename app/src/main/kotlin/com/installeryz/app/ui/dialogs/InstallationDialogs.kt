@@ -5,21 +5,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Dialog
-import androidx.compose.material3.DialogProperties
-import androidx.compose.material3.ExperimentalMaterialApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.installeryz.app.ui.theme.InstallerYzTheme
 import com.installeryz.core.models.PackageSource
+import androidx.compose.material.icons.Icons
 
 /**
  * Installation Confirmation Dialog.
@@ -186,7 +181,7 @@ fun InstallationResultDialog(
             ) {
                 if (cancelled) {
                     Icon(
-                        imageVector = androidx.compose.material.icons.Icons.Default.Cancel,
+                        imageVector = Icons.Default.Cancel,
                         contentDescription = "Cancelled",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -196,7 +191,7 @@ fun InstallationResultDialog(
                     )
                 } else if (succeeded) {
                     Icon(
-                        imageVector = androidx.compose.material.icons.Icons.Default.CheckCircle,
+                        imageVector = Icons.Default.CheckCircle,
                         contentDescription = "Success",
                         tint = MaterialTheme.colorScheme.primary
                     )
@@ -212,7 +207,7 @@ fun InstallationResultDialog(
                     }
                 } else {
                     Icon(
-                        imageVector = androidx.compose.material.icons.Icons.Default.Error,
+                        imageVector = Icons.Default.Error,
                         contentDescription = "Error",
                         tint = MaterialTheme.colorScheme.error
                     )

@@ -3,7 +3,6 @@ package com.installeryz.app.ui.screens.installation
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Spacer
@@ -16,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import com.installeryz.app.ui.theme.InstallerYzTheme
 import com.installeryz.core.models.PackageSource
 
+/** Package Preview Screen — displays analyzed package information before installation. */
 @Composable
 fun PackagePreviewScreen(
     packageName: String,
@@ -47,14 +47,14 @@ fun PackagePreviewScreen(
                     text = packageName,
                     style = MaterialTheme.typography.titleLarge,
                 )
-                androidx.compose.foundation.layout.Spacer(
+                Spacer(
                     modifier = Modifier.height(8.dp)
                 )
                 Text(
                     text = "Version: $versionName ($versionCode)",
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                androidx.compose.foundation.layout.Spacer(
+                Spacer(
                     modifier = Modifier.height(16.dp)
                 )
 
@@ -62,7 +62,7 @@ fun PackagePreviewScreen(
                     text = "Permissions",
                     style = MaterialTheme.typography.titleMedium,
                 )
-                androidx.compose.foundation.layout.Spacer(
+                Spacer(
                     modifier = Modifier.height(8.dp)
                 )
                 if (permissions.isEmpty()) {
@@ -87,22 +87,22 @@ fun PackagePreviewScreen(
                 }
 
                 if (isDebuggable) {
-                    androidx.compose.foundation.layout.Spacer(
+                    Spacer(
                         modifier = Modifier.height(16.dp)
                     )
                     Text(
-                        text = "⚠️ Debuggable build",
+                        text = "\u26A0 Debuggable build",
                         style = MaterialTheme.typography.bodySmall.copy(
                             color = MaterialTheme.colorScheme.error
                         ),
                     )
                 }
 
-                androidx.compose.foundation.layout.Spacer(
+                Spacer(
                     modifier = Modifier.height(32.dp)
                 )
 
-                Row(
+                androidx.compose.foundation.layout.Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
                 ) {

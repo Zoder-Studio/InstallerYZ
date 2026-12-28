@@ -7,14 +7,17 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.installeryz.app.ui.theme.InstallerYzTheme
@@ -46,7 +49,7 @@ fun InstallationHistoryScreen(
     }
 
     InstallerYzTheme {
-        androidx.compose.material3.Scaffold(
+        Scaffold(
             topBar = {
                 TopAppBar(
                     title = { Text("Installation History") },
@@ -137,7 +140,7 @@ fun InstallationHistoryScreen(
 
 /**
  * Installation Activity — the main activity that hosts all installation
- * screens and dialogs. Manages the installation state machine.
+ * screens and dialogs.
  */
 class InstallationActivity : ComponentActivity() {
 
@@ -145,7 +148,7 @@ class InstallationActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         setContent {
-            Surface(
+            androidx.compose.ui.platform.Surface(
                 modifier = Modifier.fillMaxSize(),
                 color = MaterialTheme.colorScheme.background
             ) {

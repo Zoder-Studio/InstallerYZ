@@ -3,7 +3,8 @@ package com.installeryz.app.di
 import android.content.Context
 import com.installeryz.core.database.AppDatabase
 import com.installeryz.core.datastore.InstallerDataStore
-import com.installeryz.core.domain.SecurityAnalyzer
+import com.installeryz.core.domain.Installer
+import com.installeryz.core.domain.RiskAssessmentEngine
 import com.installeryz.core.domain.UpdateDetectorImpl
 import com.installeryz.core.domain.UpdateManagerImpl
 import com.installeryz.core.domain.UpdateScheduler
@@ -27,8 +28,6 @@ import com.installeryz.feature.securitycenter.MalwareBazaarClient
 import com.installeryz.feature.securitycenter.RiskAssessmentEngineImpl
 import com.installeryz.feature.securitycenter.SecurityCenterManagerImpl
 import com.installeryz.feature.securitycenter.YaraRuleManagerImpl
-import com.installeryz.core.domain.SmartUpdateRecommenderImpl
-import com.installeryz.core.domain.RiskAssessmentEngineImpl
 import com.installeryz.feature.updates.UpdateRepositoryImpl
 import com.installeryz.feature.updates.UpdateSourceProvider
 import com.installeryz.installer.engine.InstallerEngine
@@ -42,8 +41,9 @@ import com.installeryz.feature.appmanager.AppActionServiceImpl
 import com.installeryz.provider.manager.ProviderManager
 import com.installeryz.provider.nativeprovider.NativeProvider
 import org.koin.dsl.module
+import org.koin.dsl.include
 
-/** DI module for core infrastructure dependencies (database, datastore). */
+/** DI module for core infrastructure dependencies. */
 val CoreDIModule = module {
 
     single { AppDatabase.getDatabase(get()) }
@@ -55,6 +55,12 @@ val CoreDIModule = module {
     factory { get<AppDatabase>().yaraRuleSetDao() }
     factory { get<AppDatabase>().threatIntelligenceDao() }
     factory { get<AppDatabase>().appHistoryEventDao() }
+    factory { get<AppDatabase>().downloadDao() }
+    factory { get<AppDatabase>().updateHistoryDao() }
+    factory { get<AppDatabase>().updateSettingsDao() }
+    factory { get<AppDatabase>().backupDao() }
+    factory { get<AppDatabase>().restoreDao() }
+    factory { get<AppDatabase>().backupSettingsDao() }
 
     // Security
     single { ArchiveInspectorImpl(get()) as ArchiveInspector }
@@ -94,12 +100,12 @@ val CoreDIModule = module {
         AppActionServiceImpl(get(), get(), get())
     }
 
-    // AppHistoryRepository - uses database
+    // AppHistoryRepository
     single {
         com.installeryz.core.database.AppHistoryEventRepositoryImpl(get<AppDatabase>().appHistoryEventDao())
     }
 
-    // Download Manager - uses database
+    // Download Manager
     single {
         com.installeryz.core.database.DownloadRepositoryImpl(get<AppDatabase>().downloadDao())
     }
@@ -125,11 +131,10 @@ val CoreDIModule = module {
     single {
         com.installeryz.core.domain.SmartUpdateRecommenderImpl(
             updateDetector = get(),
-            updateVerifier = get(),
         )
     }
     single {
-        UpdateScheduler(
+        com.installeryz.feature.updates.UpdateScheduler(
             context = get(),
             updateManager = get(),
         )
@@ -217,8 +222,8 @@ val CoreDIModule = module {
             riskAssessmentEngine = get(),
             malwareIntelligenceProvider = get(),
             yaraRuleManager = get(),
-            securityPolicyRepository = get<com.installeryz.core.database.SecurityPolicyRepositoryImpl>(),
-            securitySettingsRepository = get<com.installeryz.core.database.SecuritySettingsRepositoryImpl>(),
+            securityPolicyRepository = com.installeryz.core.database.SecurityPolicyRepositoryImpl(get<AppDatabase>().securityPolicyDao()),
+            securitySettingsRepository = com.installeryz.core.database.SecuritySettingsRepositoryImpl(get<AppDatabase>().securitySettingsDao()),
         )
     }
 }

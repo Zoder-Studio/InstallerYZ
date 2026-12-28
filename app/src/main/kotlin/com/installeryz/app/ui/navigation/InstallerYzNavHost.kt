@@ -6,14 +6,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.navigation.NavType
-import androidx.navigation.compose.NavHost
+import androidx.compose.ui.Modifier
+import androidx.navigation.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
@@ -24,6 +23,7 @@ import com.installeryz.app.ui.screens.downloads.DownloadsScreen
 import com.installeryz.app.ui.screens.security.SecurityScreen
 import com.installeryz.app.ui.screens.settings.SettingsScreen
 import com.installeryz.app.ui.screens.AppDetailsScreen
+import androidx.compose.material.icons.Icons
 
 /** Main navigation destination routes. */
 object NavRoutes {
@@ -39,8 +39,8 @@ object NavRoutes {
 @Composable
 fun InstallerYzNavHost(modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier) {
     val navController = remember { rememberNavController() }
-    val currentBackStack by navController.currentBackStackEntryAsState()
-    val currentRoute = currentBackStack?.destination?.route
+    val currentBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = currentBackStackEntry?.destination?.route
 
     InstallerYzTheme {
         Scaffold(
