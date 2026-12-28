@@ -7,9 +7,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -17,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.installeryz.app.ui.theme.InstallerYzTheme
 import com.installeryz.core.models.PackageSource
-import androidx.compose.material.icons.Icons
 
 /**
  * Installation Confirmation Dialog.
@@ -39,7 +38,7 @@ fun InstallationConfirmationDialog(
     dismissOnClickOutside: Boolean = true,
 ) {
     InstallerYzTheme {
-        androidx.compose.material3.Scaffold(
+        Scaffold(
             topBar = {}
         ) { innerPadding ->
             Column(
@@ -114,7 +113,7 @@ fun InstallationProgressDialog(
     dismissOnBackPress: Boolean = true,
 ) {
     InstallerYzTheme {
-        androidx.compose.material3.Scaffold(
+        Scaffold(
             topBar = {}
         ) { innerPadding ->
             Column(
@@ -135,7 +134,7 @@ fun InstallationProgressDialog(
                 Spacer(
                     modifier = Modifier.height(16.dp)
                 )
-                androidx.compose.material3.LinearProgressIndicator(
+                LinearProgressIndicator(
                     progress = progress,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -175,7 +174,7 @@ fun InstallationResultDialog(
     onDismiss: () -> Unit
 ) {
     InstallerYzTheme {
-        androidx.compose.material3.Scaffold(
+        Scaffold(
             topBar = {}
         ) { innerPadding ->
             Column(
@@ -183,24 +182,16 @@ fun InstallationResultDialog(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 if (cancelled) {
-                    Icon(
-                        imageVector = Icons.Default.Cancel,
-                        contentDescription = "Cancelled",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                     Text(
-                        text = "Installation Cancelled",
-                        style = MaterialTheme.typography.titleLarge
+                        text = "\u274C Installation Cancelled",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 } else if (succeeded) {
-                    Icon(
-                        imageVector = Icons.Default.CheckCircle,
-                        contentDescription = "Success",
-                        tint = MaterialTheme.colorScheme.primary
-                    )
                     Text(
-                        text = "Installation Successful",
-                        style = MaterialTheme.typography.titleLarge
+                        text = "\u2705 Installation Successful",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.primary
                     )
                     packageName?.let {
                         Text(
@@ -209,14 +200,10 @@ fun InstallationResultDialog(
                         )
                     }
                 } else {
-                    Icon(
-                        imageVector = Icons.Default.Error,
-                        contentDescription = "Error",
-                        tint = MaterialTheme.colorScheme.error
-                    )
                     Text(
-                        text = "Installation Failed",
-                        style = MaterialTheme.typography.titleLarge
+                        text = "\u274C Installation Failed",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.error
                     )
                     errorMessage?.let {
                         Text(

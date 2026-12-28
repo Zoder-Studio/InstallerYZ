@@ -2,8 +2,6 @@ package com.installeryz.app.ui.screens.installation
 
 import android.app.Activity
 import android.content.Intent
-import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -85,7 +83,7 @@ fun InstallationHistoryScreen(
                 androidx.compose.material3.LazyColumn(
                     modifier = Modifier.fillMaxSize().padding(innerPadding),
                 ) {
-                    items(history) { item ->
+                    items(items = history) { item ->
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -142,26 +140,9 @@ fun InstallationHistoryScreen(
  * Installation Activity — the main activity that hosts all installation
  * screens and dialogs.
  */
-class InstallationActivity : ComponentActivity() {
+class InstallationActivity : Activity() {
 
-    override fun onCreate(savedInstanceState: Bundle?) {
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
         super.onCreate(savedInstanceState)
-
-        setContent {
-            androidx.compose.ui.platform.Surface(
-                modifier = Modifier.fillMaxSize(),
-                color = MaterialTheme.colorScheme.background
-            ) {
-                Text(
-                    text = "Installation Activity",
-                    style = MaterialTheme.typography.titleLarge
-                )
-            }
-        }
-    }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
     }
 }

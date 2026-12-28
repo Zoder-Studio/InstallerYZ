@@ -15,7 +15,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.installeryz.app.ui.theme.InstallerYzTheme
-import com.installeryz.core.models.PackageSource
 
 /** Package Preview Screen — displays analyzed package information before installation. */
 @Composable

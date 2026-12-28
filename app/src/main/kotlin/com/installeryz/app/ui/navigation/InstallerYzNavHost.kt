@@ -24,7 +24,6 @@ import com.installeryz.app.ui.screens.downloads.DownloadsScreen
 import com.installeryz.app.ui.screens.security.SecurityScreen
 import com.installeryz.app.ui.screens.settings.SettingsScreen
 import com.installeryz.app.ui.screens.AppDetailsScreen
-import androidx.compose.material.icons.Icons
 
 /** Main navigation destination routes. */
 object NavRoutes {
@@ -39,7 +38,7 @@ object NavRoutes {
 /** Installs the main navigation graph with bottom navigation. */
 @Composable
 fun InstallerYzNavHost(modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier) {
-    val navController = remember { rememberNavController() }
+    val navController = rememberNavController()
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = currentBackStackEntry?.destination?.route ?: NavRoutes.home
 
@@ -88,37 +87,32 @@ private fun BottomNavigation(
     NavigationBar(
         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
     ) {
-        items()
-    }
-
-    @Composable
-    fun items() {
         NavigationBarItem(
-            icon = { Icon(Icons.Default.Home, contentDescription = null) },
+            icon = { Icon(imageVector = androidx.compose.material.icons.Icons.Default.Home, contentDescription = null) },
             label = { Text("Home") },
             selected = selectedRoute == NavRoutes.home,
             onClick = { onRouteSelected(NavRoutes.home) }
         )
         NavigationBarItem(
-            icon = { Icon(Icons.Default.Smartphone, contentDescription = null) },
+            icon = { Icon(imageVector = androidx.compose.material.icons.Icons.Default.Smartphone, contentDescription = null) },
             label = { Text("Apps") },
             selected = selectedRoute == NavRoutes.apps,
             onClick = { onRouteSelected(NavRoutes.apps) }
         )
         NavigationBarItem(
-            icon = { Icon(Icons.Default.Download, contentDescription = null) },
+            icon = { Icon(imageVector = androidx.compose.material.icons.Icons.Default.Download, contentDescription = null) },
             label = { Text("Downloads") },
             selected = selectedRoute == NavRoutes.downloads,
             onClick = { onRouteSelected(NavRoutes.downloads) }
         )
         NavigationBarItem(
-            icon = { Icon(Icons.Default.Security, contentDescription = null) },
+            icon = { Icon(imageVector = androidx.compose.material.icons.Icons.Default.Security, contentDescription = null) },
             label = { Text("Security") },
             selected = selectedRoute == NavRoutes.security,
             onClick = { onRouteSelected(NavRoutes.security) }
         )
         NavigationBarItem(
-            icon = { Icon(Icons.Default.Settings, contentDescription = null) },
+            icon = { Icon(imageVector = androidx.compose.material.icons.Icons.Default.Settings, contentDescription = null) },
             label = { Text("Settings") },
             selected = selectedRoute == NavRoutes.settings,
             onClick = { onRouteSelected(NavRoutes.settings) }
