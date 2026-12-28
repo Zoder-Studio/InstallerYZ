@@ -1,7 +1,15 @@
 package com.installeryz.app.ui.navigation
 
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.navigation.NavType
@@ -71,12 +79,12 @@ fun InstallerYzNavHost(modifier: androidx.compose.ui.Modifier = androidx.compose
 
 /** Bottom navigation bar with the five main destinations. */
 @Composable
-@ExperimentalMaterialApi
+@OptIn(ExperimentalMaterial3Api::class)
 private fun BottomNavigation(
     selectedRoute: String?,
     onRouteSelected: (String) -> Unit
 ) {
-    androidx.compose.material3.NavigationBar(
+    NavigationBar(
         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
     ) {
         items()
@@ -84,32 +92,32 @@ private fun BottomNavigation(
 
     @Composable
     fun items() {
-        androidx.compose.material3.NavigationBarItem(
-            icon = { androidx.compose.material3.Icon(Icons.Default.Home, contentDescription = null) },
+        NavigationBarItem(
+            icon = { Icon(Icons.Default.Home, contentDescription = null) },
             label = { Text("Home") },
             selected = selectedRoute == NavRoutes.home,
             onClick = { onRouteSelected(NavRoutes.home) }
         )
-        androidx.compose.material3.NavigationBarItem(
-            icon = { androidx.compose.material3.Icon(Icons.Default.Smartphone, contentDescription = null) },
+        NavigationBarItem(
+            icon = { Icon(Icons.Default.Smartphone, contentDescription = null) },
             label = { Text("Apps") },
             selected = selectedRoute == NavRoutes.apps,
             onClick = { onRouteSelected(NavRoutes.apps) }
         )
-        androidx.compose.material3.NavigationBarItem(
-            icon = { androidx.compose.material3.Icon(Icons.Default.Download, contentDescription = null) },
+        NavigationBarItem(
+            icon = { Icon(Icons.Default.Download, contentDescription = null) },
             label = { Text("Downloads") },
             selected = selectedRoute == NavRoutes.downloads,
             onClick = { onRouteSelected(NavRoutes.downloads) }
         )
-        androidx.compose.material3.NavigationBarItem(
-            icon = { androidx.compose.material3.Icon(Icons.Default.Security, contentDescription = null) },
+        NavigationBarItem(
+            icon = { Icon(Icons.Default.Security, contentDescription = null) },
             label = { Text("Security") },
             selected = selectedRoute == NavRoutes.security,
             onClick = { onRouteSelected(NavRoutes.security) }
         )
-        androidx.compose.material3.NavigationBarItem(
-            icon = { androidx.compose.material3.Icon(Icons.Default.Settings, contentDescription = null) },
+        NavigationBarItem(
+            icon = { Icon(Icons.Default.Settings, contentDescription = null) },
             label = { Text("Settings") },
             selected = selectedRoute == NavRoutes.settings,
             onClick = { onRouteSelected(NavRoutes.settings) }

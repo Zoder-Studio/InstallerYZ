@@ -11,6 +11,7 @@ import com.installeryz.core.security.ArchiveInspectorImpl
 import com.installeryz.core.security.CompatibilityCheckerImpl
 import com.installeryz.core.security.PermissionAnalyzerImpl
 import com.installeryz.core.security.SignatureVerifierImpl
+import com.installeryz.core.security.SecurityAnalyzerImpl
 import com.installeryz.core.security.ThreatAggregatorImpl
 import com.installeryz.core.security.ArchiveInspector
 import com.installeryz.core.security.SignatureVerifier
@@ -22,9 +23,11 @@ import com.installeryz.feature.backup.BackupManagerImpl
 import com.installeryz.feature.backup.BackupSchedulerImpl
 import com.installeryz.feature.backup.RestoreEngineImpl
 import com.installeryz.feature.securitycenter.MalwareBazaarClient
-import com.installeryz.feature.securitycenter.RiskAssessmentEngineImpl
 import com.installeryz.feature.securitycenter.SecurityCenterManagerImpl
 import com.installeryz.feature.securitycenter.YaraRuleManagerImpl
+import com.installeryz.core.domain.RiskAssessmentEngine
+import com.installeryz.core.domain.SmartUpdateRecommenderImpl
+import com.installeryz.core.domain.RiskAssessmentEngineImpl
 import com.installeryz.feature.updates.UpdateRepositoryImpl
 import com.installeryz.feature.updates.UpdateSourceProvider
 import com.installeryz.installer.engine.InstallerEngine
@@ -58,6 +61,7 @@ val CoreDIModule = module {
     single { PermissionAnalyzerImpl(get()) as PermissionAnalyzer }
     single { CompatibilityCheckerImpl(get()) as CompatibilityChecker }
     single { ThreatAggregatorImpl() as ThreatAggregator }
+    single { SecurityAnalyzerImpl(get()) as SecurityAnalyzer }
 
     // Package resolution
     single { PackageResolver(get()) }
@@ -200,7 +204,7 @@ val CoreDIModule = module {
         MalwareBazaarClient()
     }
     single {
-        RiskAssessmentEngineImpl()
+        RiskAssessmentEngineImpl() as RiskAssessmentEngine
     }
     single {
         YaraRuleManagerImpl()

@@ -6,6 +6,7 @@ plugins {
 dependencies {
     implementation(project(":core:models"))
     implementation(project(":core:common"))
+    implementation(project(":core:domain"))
     implementation(libs.kotlinx.coroutines.android)
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit:1.9.24")

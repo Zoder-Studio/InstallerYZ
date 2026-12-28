@@ -5,10 +5,12 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Spacer
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -16,13 +18,13 @@ import androidx.compose.runtime.LauncherEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.installeryz.app.ui.theme.InstallerYzTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
  * Source Picker Screen — allows the user to select an APK file to install.
@@ -33,13 +35,12 @@ fun SourcePickerScreen(
     onPackageSelected: (sourceUri: String) -> Unit,
     onError: (message: String) -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
     var pickerLauncher by remember { mutableStateOf<ActivityResultLauncher<Intent>>?() }
     var shareLauncher by remember { mutableStateOf<ActivityResultLauncher<Intent>>?() }
 
     LauncherEffect(Unit) {
-        // This will be initialized in the activity via ViewModel or similar
-        // For now, the launcher is set externally
+        // Launchers are initialized in the activity via rememberLauncherForActivityResult
+        // and passed in via parameters. This effect is a placeholder for future use.
     }
 
     InstallerYzTheme {
@@ -53,18 +54,18 @@ fun SourcePickerScreen(
                 )
             }
         ) { innerPadding ->
-            androidx.compose.foundation.layout.Column(
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
-                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
             ) {
                 Text(
                     text = "Select an APK file to install",
                     style = MaterialTheme.typography.titleLarge,
                 )
-                androidx.compose.foundation.layout.Spacer(
+                Spacer(
                     modifier = Modifier.height(24.dp)
                 )
 
@@ -74,17 +75,20 @@ fun SourcePickerScreen(
                         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                             addCategory(Intent.CATEGORY_OPENABLE)
                             type = "application/vnd.android.package-archive"
-                            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf(
-                                "application/vnd.android.package-archive",
-                                "application/zip",
-                            ))
+                            putExtra(
+                                Intent.EXTRA_MIME_TYPES,
+                                arrayOf(
+                                    "application/vnd.android.package-archive",
+                                    "application/zip",
+                                )
+                            )
                         }
                         pickerLauncher?.launch(intent)
                     },
                 ) {
                     Text("Browse Files")
                 }
-                androidx.compose.foundation.layout.Spacer(
+                Spacer(
                     modifier = Modifier.height(12.dp)
                 )
                 Button(
@@ -152,5 +156,5 @@ fun SourcePickerLaunchers(
  * Simple coroutine scope wrapper for composables.
  */
 private fun rememberCoroutineScope(): CoroutineScope = remember {
-    CoroutineScope(Dispatchers.Default + Dispatchers.Main.immediate)
+    CoroutineScope(Dispatchers.Main.immediate)
 }
