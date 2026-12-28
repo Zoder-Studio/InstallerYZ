@@ -8,6 +8,12 @@ plugins {
 
 dependencies {
     // Composition root: depends on every feature and installer module
+    implementation(project(":core:models"))
+    implementation(project(":core:domain"))
+    implementation(project(":core:database"))
+    implementation(project(":core:datastore"))
+    implementation(project(":core:network"))
+    implementation(project(":core:security"))
     implementation(project(":feature:home"))
     implementation(project(":feature:installation"))
     implementation(project(":feature:appmanager"))

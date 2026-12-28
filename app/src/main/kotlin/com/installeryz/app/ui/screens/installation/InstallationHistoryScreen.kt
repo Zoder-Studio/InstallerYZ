@@ -4,8 +4,11 @@ import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
@@ -62,10 +65,10 @@ fun InstallationHistoryScreen(
             }
         ) { innerPadding ->
             if (isLoading) {
-                androidx.compose.foundation.layout.Column(
+                Column(
                     modifier = Modifier.fillMaxSize().padding(innerPadding),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+                    verticalArrangement = Arrangement.Center,
                 ) {
                     Text(
                         text = "Loading history...",
@@ -73,10 +76,10 @@ fun InstallationHistoryScreen(
                     )
                 }
             } else if (history.isEmpty()) {
-                androidx.compose.foundation.layout.Column(
+                Column(
                     modifier = Modifier.fillMaxSize().padding(innerPadding),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+                    verticalArrangement = Arrangement.Center,
                 ) {
                     Text(
                         text = "No installation history",
@@ -93,7 +96,7 @@ fun InstallationHistoryScreen(
                                 .fillMaxWidth()
                                 .padding(bottom = 8.dp),
                         ) {
-                            androidx.compose.foundation.layout.Column(
+                            Column(
                                 modifier = Modifier.padding(16.dp),
                             ) {
                                 Text(

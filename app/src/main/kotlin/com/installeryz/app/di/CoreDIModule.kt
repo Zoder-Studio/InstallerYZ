@@ -3,6 +3,7 @@ package com.installeryz.app.di
 import android.content.Context
 import com.installeryz.core.database.AppDatabase
 import com.installeryz.core.datastore.InstallerDataStore
+import com.installeryz.core.domain.SecurityAnalyzer
 import com.installeryz.core.domain.UpdateDetectorImpl
 import com.installeryz.core.domain.UpdateManagerImpl
 import com.installeryz.core.domain.UpdateScheduler
@@ -23,9 +24,9 @@ import com.installeryz.feature.backup.BackupManagerImpl
 import com.installeryz.feature.backup.BackupSchedulerImpl
 import com.installeryz.feature.backup.RestoreEngineImpl
 import com.installeryz.feature.securitycenter.MalwareBazaarClient
+import com.installeryz.feature.securitycenter.RiskAssessmentEngineImpl
 import com.installeryz.feature.securitycenter.SecurityCenterManagerImpl
 import com.installeryz.feature.securitycenter.YaraRuleManagerImpl
-import com.installeryz.core.domain.RiskAssessmentEngine
 import com.installeryz.core.domain.SmartUpdateRecommenderImpl
 import com.installeryz.core.domain.RiskAssessmentEngineImpl
 import com.installeryz.feature.updates.UpdateRepositoryImpl
