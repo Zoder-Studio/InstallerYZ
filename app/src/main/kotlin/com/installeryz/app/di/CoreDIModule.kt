@@ -4,10 +4,11 @@ import android.content.Context
 import com.installeryz.core.database.AppDatabase
 import com.installeryz.core.datastore.InstallerDataStore
 import com.installeryz.core.domain.Installer
+import com.installeryz.core.domain.PackageResolver
 import com.installeryz.core.domain.RiskAssessmentEngine
+import com.installeryz.core.domain.SecurityAnalyzer
 import com.installeryz.core.domain.UpdateDetectorImpl
 import com.installeryz.core.domain.UpdateManagerImpl
-import com.installeryz.core.domain.UpdateScheduler
 import com.installeryz.core.domain.UpdateVerifierImpl
 import com.installeryz.core.security.ArchiveInspectorImpl
 import com.installeryz.core.security.CompatibilityCheckerImpl
@@ -25,14 +26,14 @@ import com.installeryz.feature.backup.BackupManagerImpl
 import com.installeryz.feature.backup.BackupSchedulerImpl
 import com.installeryz.feature.backup.RestoreEngineImpl
 import com.installeryz.feature.securitycenter.MalwareBazaarClient
-import com.installeryz.feature.securitycenter.RiskAssessmentEngineImpl
+import com.installeryz.core.domain.RiskAssessmentEngineImpl
 import com.installeryz.feature.securitycenter.SecurityCenterManagerImpl
 import com.installeryz.feature.securitycenter.YaraRuleManagerImpl
 import com.installeryz.feature.updates.UpdateRepositoryImpl
+import com.installeryz.feature.updates.UpdateScheduler
 import com.installeryz.feature.updates.UpdateSourceProvider
 import com.installeryz.installer.engine.InstallerEngine
 import com.installeryz.package.analysis.ApkAnalyzer
-import com.installeryz.package.resolution.PackageResolver
 import com.installeryz.feature.appmanager.InstalledAppRepositoryImpl
 import com.installeryz.feature.appmanager.AppLauncherImpl
 import com.installeryz.feature.appmanager.ApkExporterImpl
@@ -71,7 +72,7 @@ val CoreDIModule = module {
     single { SecurityAnalyzerImpl(get()) as SecurityAnalyzer }
 
     // Package resolution
-    single { PackageResolver(get()) }
+    single { com.installeryz.package.resolution.PackageResolver(get()) as PackageResolver }
     single { ApkAnalyzer(get()) }
 
     // Providers
@@ -88,7 +89,7 @@ val CoreDIModule = module {
             threatAggregator = get(),
             providerManager = get(),
             database = get(),
-        )
+        ) as Installer
     }
 
     // AppManager
@@ -134,7 +135,7 @@ val CoreDIModule = module {
         )
     }
     single {
-        com.installeryz.feature.updates.UpdateScheduler(
+        UpdateScheduler(
             context = get(),
             updateManager = get(),
         )

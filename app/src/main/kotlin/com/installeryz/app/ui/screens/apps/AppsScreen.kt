@@ -2,6 +2,7 @@ package com.installeryz.app.ui.screens.apps
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -15,8 +16,8 @@ fun AppsScreen() {
             topBar = {
                 TopAppBar(
                     title = { Text("Apps") },
-                    colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
-                        containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHighest
+                    colors = MaterialTheme.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
                     )
                 )
             }
@@ -24,7 +25,7 @@ fun AppsScreen() {
             Text(
                 text = "Application Manager",
                 modifier = Modifier.padding(innerPadding),
-                style = androidx.compose.material3.MaterialTheme.typography.titleLarge
+                style = MaterialTheme.typography.titleLarge
             )
         }
     }

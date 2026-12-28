@@ -3,13 +3,13 @@ package com.installeryz.app.ui.screens.installation
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Spacer
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -17,11 +17,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.installeryz.app.ui.theme.InstallerYzTheme
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /** Source Picker Screen — allows the user to select an APK file to install. */
 @Composable
@@ -45,7 +44,7 @@ fun SourcePickerScreen(
                     .fillMaxSize()
                     .padding(innerPadding),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+                verticalArrangement = Arrangement.Center,
             ) {
                 Text(
                     text = "Select an APK file to install",
@@ -88,11 +87,4 @@ fun SourcePickerScreen(
             }
         }
     }
-}
-
-/**
- * Simple coroutine scope wrapper for composables.
- */
-private fun rememberCoroutineScope(): kotlinx.coroutines.CoroutineScope = remember {
-    kotlinx.coroutines.CoroutineScope(Dispatchers.Main.immediate)
 }

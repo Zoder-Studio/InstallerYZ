@@ -1,10 +1,15 @@
 package com.installeryz.app.ui.screens
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.installeryz.app.ui.theme.InstallerYzTheme
 
@@ -15,29 +20,29 @@ fun AppDetailsScreen(packageName: String) {
             topBar = {
                 TopAppBar(
                     title = { Text("App Details") },
-                    colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
-                        containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHighest
+                    colors = MaterialTheme.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
                     )
                 )
             }
         ) { innerPadding ->
-            androidx.compose.foundation.layout.Column(
+            Column(
                 modifier = Modifier.padding(innerPadding),
-                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
                     text = "App Details: $packageName",
-                    style = androidx.compose.material3.MaterialTheme.typography.titleLarge
+                    style = MaterialTheme.typography.titleLarge
                 )
-                androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(24.dp))
                 Text(
                     text = "Overview",
-                    style = androidx.compose.material3.MaterialTheme.typography.titleMedium
+                    style = MaterialTheme.typography.titleMedium
                 )
-                androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(12.dp))
-                androidx.compose.material3.Text(
+                Spacer(modifier = Modifier.height(12.dp))
+                MaterialTheme.Text(
                     text = "Permissions, Security, Technical, Files, and History tabs are available in the full implementation.",
-                    style = androidx.compose.material3.MaterialTheme.typography.bodyMedium
+                    style = MaterialTheme.typography.bodyMedium
                 )
             }
         }

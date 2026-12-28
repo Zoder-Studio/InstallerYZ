@@ -1,6 +1,7 @@
 package com.installeryz.app.ui.navigation
 
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -40,7 +41,7 @@ object NavRoutes {
 fun InstallerYzNavHost(modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier) {
     val navController = remember { rememberNavController() }
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = currentBackStackEntry?.destination?.route
+    val currentRoute = currentBackStackEntry?.destination?.route ?: NavRoutes.home
 
     InstallerYzTheme {
         Scaffold(
@@ -81,7 +82,7 @@ fun InstallerYzNavHost(modifier: androidx.compose.ui.Modifier = androidx.compose
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
 private fun BottomNavigation(
-    selectedRoute: String?,
+    selectedRoute: String,
     onRouteSelected: (String) -> Unit
 ) {
     NavigationBar(
