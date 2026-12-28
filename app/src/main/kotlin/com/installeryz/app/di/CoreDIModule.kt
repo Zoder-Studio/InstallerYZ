@@ -33,7 +33,7 @@ import com.installeryz.feature.updates.UpdateRepositoryImpl
 import com.installeryz.feature.updates.UpdateScheduler
 import com.installeryz.feature.updates.UpdateSourceProvider
 import com.installeryz.installer.engine.InstallerEngine
-import com.installeryz.package.analysis.ApkAnalyzer
+import com.installeryz.pkg.analysis.ApkAnalyzer
 import com.installeryz.feature.appmanager.InstalledAppRepositoryImpl
 import com.installeryz.feature.appmanager.AppLauncherImpl
 import com.installeryz.feature.appmanager.ApkExporterImpl
@@ -42,7 +42,6 @@ import com.installeryz.feature.appmanager.AppActionServiceImpl
 import com.installeryz.provider.manager.ProviderManager
 import com.installeryz.provider.nativeprovider.NativeProvider
 import org.koin.dsl.module
-import org.koin.dsl.include
 
 /** DI module for core infrastructure dependencies. */
 val CoreDIModule = module {
@@ -72,7 +71,7 @@ val CoreDIModule = module {
     single { SecurityAnalyzerImpl(get()) as SecurityAnalyzer }
 
     // Package resolution
-    single { com.installeryz.package.resolution.PackageResolver(get()) as PackageResolver }
+    single { com.installeryz.pkg.resolution.PackageResolver(get()) as PackageResolver }
     single { ApkAnalyzer(get()) }
 
     // Providers

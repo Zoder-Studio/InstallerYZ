@@ -24,6 +24,11 @@ dependencies {
     implementation(project(":feature:securitycenter"))
     implementation(project(":feature:settings"))
     implementation(project(":installer:engine"))
+    implementation(project(":installer:provider:manager"))
+    implementation(project(":installer:provider:nativeprovider"))
+    implementation(project(":pkg:analysis"))
+    implementation(project(":pkg:resolution"))
+    implementation(project(":pkg:downloading"))
     implementation(libs.koin.android)
     implementation(libs.koin.androidx.compose)
     implementation(platform(libs.androidx.compose.bom))
@@ -32,6 +37,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.okhttp)
 }
 
 android {

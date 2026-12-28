@@ -40,7 +40,7 @@ fun InstallationConfirmationDialog(
 ) {
     InstallerYzTheme {
         androidx.compose.material3.Scaffold(
-            topBar = null
+            topBar = {}
         ) { innerPadding ->
             Column(
                 modifier = Modifier.fillMaxWidth().padding(innerPadding),
@@ -115,7 +115,7 @@ fun InstallationProgressDialog(
 ) {
     InstallerYzTheme {
         androidx.compose.material3.Scaffold(
-            topBar = null
+            topBar = {}
         ) { innerPadding ->
             Column(
                 modifier = Modifier.fillMaxWidth().padding(innerPadding),
@@ -176,7 +176,7 @@ fun InstallationResultDialog(
 ) {
     InstallerYzTheme {
         androidx.compose.material3.Scaffold(
-            topBar = null
+            topBar = {}
         ) { innerPadding ->
             Column(
                 modifier = Modifier.fillMaxWidth().padding(innerPadding),
