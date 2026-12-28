@@ -6,7 +6,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -88,31 +87,31 @@ private fun BottomNavigation(
         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
     ) {
         NavigationBarItem(
-            icon = { Icon(imageVector = androidx.compose.material.icons.Icons.Default.Home, contentDescription = null) },
+            icon = {},
             label = { Text("Home") },
             selected = selectedRoute == NavRoutes.home,
             onClick = { onRouteSelected(NavRoutes.home) }
         )
         NavigationBarItem(
-            icon = { Icon(imageVector = androidx.compose.material.icons.Icons.Default.Smartphone, contentDescription = null) },
+            icon = {},
             label = { Text("Apps") },
             selected = selectedRoute == NavRoutes.apps,
             onClick = { onRouteSelected(NavRoutes.apps) }
         )
         NavigationBarItem(
-            icon = { Icon(imageVector = androidx.compose.material.icons.Icons.Default.Download, contentDescription = null) },
+            icon = {},
             label = { Text("Downloads") },
             selected = selectedRoute == NavRoutes.downloads,
             onClick = { onRouteSelected(NavRoutes.downloads) }
         )
         NavigationBarItem(
-            icon = { Icon(imageVector = androidx.compose.material.icons.Icons.Default.Security, contentDescription = null) },
+            icon = {},
             label = { Text("Security") },
             selected = selectedRoute == NavRoutes.security,
             onClick = { onRouteSelected(NavRoutes.security) }
         )
         NavigationBarItem(
-            icon = { Icon(imageVector = androidx.compose.material.icons.Icons.Default.Settings, contentDescription = null) },
+            icon = {},
             label = { Text("Settings") },
             selected = selectedRoute == NavRoutes.settings,
             onClick = { onRouteSelected(NavRoutes.settings) }

@@ -6,21 +6,24 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.installeryz.app.ui.theme.InstallerYzTheme
 
 @Composable
 fun AppDetailsScreen(packageName: String) {
     InstallerYzTheme {
-        androidx.compose.material3.Scaffold(
+        Scaffold(
             topBar = {
                 TopAppBar(
                     title = { Text("App Details") },
-                    colors = MaterialTheme.topAppBarColors(
+                    colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
                     )
                 )
@@ -40,7 +43,7 @@ fun AppDetailsScreen(packageName: String) {
                     style = MaterialTheme.typography.titleMedium
                 )
                 Spacer(modifier = Modifier.height(12.dp))
-                MaterialTheme.Text(
+                Text(
                     text = "Permissions, Security, Technical, Files, and History tabs are available in the full implementation.",
                     style = MaterialTheme.typography.bodyMedium
                 )
