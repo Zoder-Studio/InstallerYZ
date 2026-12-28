@@ -6,7 +6,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.installeryz.app.ui.theme.InstallerYzTheme
 
 @Composable
@@ -30,12 +29,12 @@ fun AppDetailsScreen(packageName: String) {
                     text = "App Details: $packageName",
                     style = androidx.compose.material3.MaterialTheme.typography.titleLarge
                 )
-                Spacer(modifier = Modifier.height(24.dp))
+                androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(24.dp))
                 Text(
                     text = "Overview",
                     style = androidx.compose.material3.MaterialTheme.typography.titleMedium
                 )
-                Spacer(modifier = Modifier.height(12.dp))
+                androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(12.dp))
                 androidx.compose.material3.Text(
                     text = "Permissions, Security, Technical, Files, and History tabs are available in the full implementation.",
                     style = androidx.compose.material3.MaterialTheme.typography.bodyMedium

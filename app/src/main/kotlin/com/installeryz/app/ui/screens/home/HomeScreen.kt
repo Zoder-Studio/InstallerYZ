@@ -2,6 +2,8 @@ package com.installeryz.app.ui.screens.home
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -22,11 +24,15 @@ fun HomeScreen() {
                 )
             }
         ) { innerPadding ->
-            Text(
-                text = "InstallerYZ Home",
+            androidx.compose.foundation.layout.Column(
                 modifier = Modifier.padding(innerPadding),
-                style = androidx.compose.material3.MaterialTheme.typography.titleLarge
-            )
+                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = "InstallerYZ Home",
+                    style = androidx.compose.material3.MaterialTheme.typography.titleLarge
+                )
+            }
         }
     }
 }

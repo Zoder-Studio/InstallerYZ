@@ -1,24 +1,14 @@
 package com.installeryz.app.ui.screens.installation
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Spacer
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.installeryz.app.ui.theme.InstallerYzTheme
 import com.installeryz.core.models.PackageSource
 
-/**
- * Package Preview Screen — displays analyzed package information before installation.
- * Shows package name, version, permissions, and security status.
- */
 @Composable
 fun PackagePreviewScreen(
     packageName: String,
@@ -40,24 +30,24 @@ fun PackagePreviewScreen(
                 )
             }
         ) { innerPadding ->
-            Column(
+            androidx.compose.foundation.layout.Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
             ) {
                 Text(
                     text = packageName,
                     style = MaterialTheme.typography.titleLarge,
                 )
-                Spacer(
+                androidx.compose.foundation.layout.Spacer(
                     modifier = Modifier.height(8.dp)
                 )
                 Text(
                     text = "Version: $versionName ($versionCode)",
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                Spacer(
+                androidx.compose.foundation.layout.Spacer(
                     modifier = Modifier.height(16.dp)
                 )
 
@@ -65,7 +55,7 @@ fun PackagePreviewScreen(
                     text = "Permissions",
                     style = MaterialTheme.typography.titleMedium,
                 )
-                Spacer(
+                androidx.compose.foundation.layout.Spacer(
                     modifier = Modifier.height(8.dp)
                 )
                 if (permissions.isEmpty()) {
@@ -94,7 +84,7 @@ fun PackagePreviewScreen(
                         modifier = Modifier.height(16.dp)
                     )
                     Text(
-                        text = "⚠️ Debuggable build",
+                        text = "\u26A0 Debuggable build",
                         style = MaterialTheme.typography.bodySmall.copy(
                             color = MaterialTheme.colorScheme.error
                         ),
@@ -107,7 +97,7 @@ fun PackagePreviewScreen(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
                 ) {
                     Button(
                         onClick = onCancel,
