@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -22,6 +23,7 @@ import com.installeryz.app.ui.theme.InstallerYzTheme
 
 /** Source Picker Screen — allows the user to select an APK file to install. */
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 fun SourcePickerScreen(
     onPackageSelected: (sourceUri: String) -> Unit,
     onError: (message: String) -> Unit,
