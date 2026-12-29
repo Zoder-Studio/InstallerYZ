@@ -120,7 +120,7 @@ class PackageResolver(private val context: Context) {
         // Take URI permission
         context.contentResolver.takePersistableUriPermission(
             uri,
-            intent.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         )
         // Run suspend function in a coroutine
         return runBlocking {
