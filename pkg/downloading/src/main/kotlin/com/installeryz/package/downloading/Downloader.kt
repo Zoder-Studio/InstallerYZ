@@ -50,7 +50,7 @@ class DownloaderImpl(
                         } else {
                             val contentLength = responseBody.contentLength()
                             val byteStream = responseBody.byteStream()
-                            val bytes = byteStream.readAllBytes()
+                            val bytes = responseBody.bytes()
                             val sha256Bytes = computeSha256(bytes)
 
                             File(destination).writeBytes(bytes)
