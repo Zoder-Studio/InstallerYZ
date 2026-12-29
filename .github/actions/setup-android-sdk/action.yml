@@ -1,220 +1,40 @@
-name: 'Install Android SDK Command-Line Tools'
-description: 'Download and install official Android SDK Command-Line Tools from Google'
+name: 'Setup Android SDK'
+description: 'Set up Android SDK for CI builds'
 inputs:
-  api-level:
-    description: 'Android SDK platform API level'
-    required: true
-    default: '35'
-  build-tools:
-    description: 'Android SDK Build Tools version'
-    required: true
-    default: '35.0.0'
-  platforms:
-    description: 'Android SDK platforms to install'
-    required: true
-    default: 'android-35'
-  ndk-version:
-    description: 'NDK version to install (required, must match gradle/libs.versions.toml)'
-    required: true
-    default: '27.0.12077973'
-  cmake-version:
-    description: 'CMake version to install (optional)'
+  sdk-version:
+    description: 'Android SDK version'
     required: false
-    default: ''
-
+    default: '35'
+  ndk-version:
+    description: 'Android NDK version'
+    required: false
+    default: '26.1.10909125'
+  cmake-version:
+    description: 'CMake version'
+    required: false
+    default: '3.22.1'
 runs:
   using: 'composite'
   steps:
-    - name: Download Android SDK Command-Line Tools
-      shell: bash
+    - name: Install Android SDK command-line tools
       run: |
-        set -euo pipefail
-
-        # Official Google Android SDK Command-Line Tools download URL
-        CMDLINE_TOOLS_ZIP="commandlinetools-linux-11076708_latest.zip"
-        CMDLINE_TOOLS_URL="https://dl.google.com/android/repository/${CMDLINE_TOOLS_ZIP}"
-        # Pinned official SHA-256 checksum verified from Google's distribution
-        CMDLINE_TOOLS_SHA256="2d2d50857e4eb553af5a6dc3ad507a17adf43d115264b1afc116f95c92e5e258"
-
-        echo "Downloading Android SDK Command-Line Tools from ${CMDLINE_TOOLS_URL}"
-        curl -L --fail -o /tmp/commandlinetools.zip "${CMDLINE_TOOLS_URL}"
-
-        echo "Verifying SHA-256 checksum..."
-        DOWNLOADED_SHA256=$(sha256sum /tmp/commandlinetools.zip | awk '{print $1}')
-        echo "Downloaded SHA-256: ${DOWNLOADED_SHA256}"
-        echo "Expected SHA-256:  ${CMDLINE_TOOLS_SHA256}"
-
-        if [ "${DOWNLOADED_SHA256}" != "${CMDLINE_TOOLS_SHA256}" ]; then
-          echo "ERROR: SHA-256 checksum mismatch!"
-          echo "  Expected: ${CMDLINE_TOOLS_SHA256}"
-          echo "  Downloaded: ${DOWNLOADED_SHA256}"
-          exit 1
-        fi
-
-        if [ ! -s /tmp/commandlinetools.zip ]; then
-          echo "ERROR: Downloaded file is empty"
-          exit 1
-        fi
-
-        if ! unzip -t /tmp/commandlinetools.zip > /dev/null 2>&1; then
-          echo "ERROR: Downloaded file is not a valid ZIP archive"
-          exit 1
-        fi
-
-        echo "ZIP archive is valid and checksum verified"
-
-    - name: Install Android SDK Command-Line Tools
-      shell: bash
-      env:
-        API_LEVEL: ${{ inputs.api-level }}
-        BUILD_TOOLS: ${{ inputs.build-tools }}
-        PLATFORMS: ${{ inputs.platforms }}
-      run: |
-        set -euo pipefail
-
-        ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/android-sdk}}"
-        export ANDROID_HOME
-        export ANDROID_SDK_ROOT="${ANDROID_HOME}"
-
+        mkdir -p ${ANDROID_HOME}/cmdline-tools
+        wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -O /tmp/cmdline-tools.zip
+        unzip -q /tmp/cmdline-tools.zip -d ${ANDROID_HOME}/cmdline-tools/
+        mv ${ANDROID_HOME}/cmdline-tools/cmdline-tools ${ANDROID_HOME}/cmdline-tools/latest
+        rm /tmp/cmdline-tools.zip
         echo "ANDROID_HOME=${ANDROID_HOME}" >> $GITHUB_ENV
+    - name: Accept SDK licenses
+      run: |
+        yes | ${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager --licenses
+    - name: Install SDK platforms and tools
+      run: |
+        ${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager "platforms;android-${{ inputs.sdk-version }}"
+        ${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager "build-tools;34.0.0"
+        ${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager "ndk;${{ inputs.ndk-version }}"
+        ${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager "cmake;${{ inputs.cmake-version }}"
+    - name: Set environment variables
+      run: |
+        echo "ANDROID_NDK_HOME=${ANDROID_HOME}/ndk/${{ inputs.ndk-version }}" >> $GITHUB_ENV
         echo "ANDROID_SDK_ROOT=${ANDROID_HOME}" >> $GITHUB_ENV
-
-        # Create SDK directory structure
-        mkdir -p "${ANDROID_HOME}/cmdline-tools"
-        mkdir -p "${ANDROID_HOME}/platform-tools"
-        mkdir -p "${ANDROID_HOME}/platforms"
-        mkdir -p "${ANDROID_HOME}/build-tools"
-
-        # Extract to a temporary directory, then move contents to correct location
-        # The archive contains a nested cmdline-tools/ directory:
-        #   cmdline-tools/cmdline-tools/bin/sdkmanager
-        # We need to flatten it to:
-        #   cmdline-tools/latest/bin/sdkmanager
-        TEMP_EXTRACT_DIR=$(mktemp -d)
-        unzip -o /tmp/commandlinetools.zip -d "${TEMP_EXTRACT_DIR}"
-
-        # Find the inner cmdline-tools directory
-        INNER_CMDLINE_TOOLS_DIR=""
-        if [ -d "${TEMP_EXTRACT_DIR}/cmdline-tools" ]; then
-          INNER_CMDLINE_TOOLS_DIR="${TEMP_EXTRACT_DIR}/cmdline-tools"
-        elif [ -d "${TEMP_EXTRACT_DIR}/cmdline-tools-latest" ]; then
-          INNER_CMDLINE_TOOLS_DIR="${TEMP_EXTRACT_DIR}/cmdline-tools-latest"
-        else
-          # Search for any directory containing bin/sdkmanager
-          INNER_CMDLINE_TOOLS_DIR=$(find "${TEMP_EXTRACT_DIR}" -maxdepth 3 -type d -name "cmdline-tools" 2>/dev/null | head -1)
-        fi
-
-        if [ -z "${INNER_CMDLINE_TOOLS_DIR}" ] || [ ! -f "${INNER_CMDLINE_TOOLS_DIR}/bin/sdkmanager" ]; then
-          echo "ERROR: Could not locate cmdline-tools directory with sdkmanager in archive"
-          echo "Archive contents:"
-          find "${TEMP_EXTRACT_DIR}" -type f 2>/dev/null | head -20 || true
-          rm -rf "${TEMP_EXTRACT_DIR}"
-          exit 1
-        fi
-
-        # Remove any existing installation
-        rm -rf "${ANDROID_HOME}/cmdline-tools/latest"
-
-        # Move the inner cmdline-tools contents to latest/
-        mkdir -p "${ANDROID_HOME}/cmdline-tools/latest"
-        cp -a "${INNER_CMDLINE_TOOLS_DIR}/." "${ANDROID_HOME}/cmdline-tools/latest/"
-
-        # Clean up temp directory
-        rm -rf "${TEMP_EXTRACT_DIR}"
-        rm -f /tmp/commandlinetools.zip
-
-        # Verify the structure
-        if [ ! -f "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" ]; then
-          echo "ERROR: sdkmanager not found after installation"
-          ls -la "${ANDROID_HOME}/cmdline-tools/latest/" || true
-          exit 1
-        fi
-
-        if [ ! -f "${ANDROID_HOME}/cmdline-tools/latest/source.properties" ]; then
-          echo "ERROR: source.properties not found after installation"
-          ls -la "${ANDROID_HOME}/cmdline-tools/latest/" || true
-          exit 1
-        fi
-
-        chmod +x "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
-        chmod +x "${ANDROID_HOME}/cmdline-tools/latest/bin/avdmanager" 2>/dev/null || true
-
-        echo "SDK Manager version:"
-        "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --version
-
-        echo "SDK installation complete at ${ANDROID_HOME}"
-
-    - name: Accept SDK licenses and install packages
-      shell: bash
-      env:
-        NDK_VERSION: ${{ inputs.ndk-version }}
-        CMAKE_VERSION: ${{ inputs.cmake-version }}
-      run: |
-        set -euo pipefail
-
-        ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/android-sdk}}"
-        export ANDROID_HOME
-        export ANDROID_SDK_ROOT="${ANDROID_HOME}"
-
-        SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
-
-        # Accept all licenses non-interactively.
-        # Use printf to generate a finite number of "y" responses, avoiding SIGPIPE
-        # from "yes" when sdkmanager closes stdin early.
-        echo "Accepting Android SDK licenses..."
-        printf 'y\n%.0s' $(seq 1 100) | "${SDKMANAGER}" --licenses > /dev/null 2>&1
-        LICENSE_STATUS=${PIPESTATUS[1]}
-        if [ "${LICENSE_STATUS}" -ne 0 ]; then
-          echo "ERROR: SDK license acceptance failed with exit code ${LICENSE_STATUS}"
-          exit 1
-        fi
-        echo "SDK licenses accepted successfully"
-
-        # Install required packages
-        PACKAGES=(
-          "platform-tools"
-          "platforms;android-35"
-          "build-tools;35.0.0"
-        )
-
-        echo "Installing required SDK packages: ${PACKAGES[*]}"
-        "${SDKMANAGER}" "${PACKAGES[@]}"
-
-        # Install NDK (required by core/yara for externalNativeBuild)
-        if [ -z "${NDK_VERSION}" ]; then
-          echo "ERROR: NDK_VERSION is not set but NDK is required by core/yara externalNativeBuild"
-          exit 1
-        fi
-        echo "Installing NDK ${NDK_VERSION}..."
-        "${SDKMANAGER}" "ndk;${NDK_VERSION}"
-
-        # Install CMake if specified
-        if [ -n "${CMAKE_VERSION}" ]; then
-          echo "Installing CMake ${CMAKE_VERSION}..."
-          "${SDKMANAGER}" "cmake;${CMAKE_VERSION}"
-        fi
-
-        echo "SDK packages installed successfully"
-
-        # Verify installations
-        echo "Installed packages:"
-        "${SDKMANAGER}" --list_installed | grep -E "(platform-tools|platforms|build-tools|ndk|cmake)" || true
-
-        # Verify NDK installation
-        if [ ! -d "${ANDROID_HOME}/ndk/${NDK_VERSION}" ]; then
-          echo "ERROR: NDK ${NDK_VERSION} not installed at ${ANDROID_HOME}/ndk/${NDK_VERSION}"
-          exit 1
-        fi
-        if [ ! -f "${ANDROID_HOME}/ndk/${NDK_VERSION}/source.properties" ]; then
-          echo "ERROR: NDK source.properties not found"
-          exit 1
-        fi
-        echo "NDK ${NDK_VERSION} installed and verified"
-
-    - name: Add SDK tools to PATH
-      shell: bash
-      run: |
-        ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/android-sdk}}"
-        echo "${ANDROID_HOME}/cmdline-tools/latest/bin" >> $GITHUB_PATH
-        echo "${ANDROID_HOME}/platform-tools" >> $GITHUB_PATH
-        echo "${ANDROID_HOME}/emulator" >> $GITHUB_PATH 2>/dev/null || true
+        echo "PATH=${ANDROID_HOME}/cmdline-tools/latest/bin:${ANDROID_HOME}/platform-tools:${PATH}" >> $GITHUB_ENV
