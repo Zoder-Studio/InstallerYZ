@@ -42,24 +42,14 @@ jobs:
         shell: bash
         run: ./gradlew :app:assembleDebug --no-daemon
 
-      - name: Rename debug APKs
+      - name: Verify debug APK outputs
         shell: bash
-        run: |
-          APK_DIR="app/build/outputs/apk/debug"
-          cd "$APK_DIR"
-          for abi in universal arm64-v8a armeabi-v7a x86 x86_64; do
-            SRC="app-debug-${abi}.apk"
-            DST="InstallerYZ-${abi}-debug.apk"
-            if [ -f "$SRC" ]; then
-              mv "$SRC" "$DST"
-              echo "Renamed $SRC -> $DST"
-            fi
-          done
-          ls -la
+        run: find app/build/outputs/apk -type f -name '*.apk' -print
 
       - name: Upload debug APKs
         uses: actions/upload-artifact@v4
         with:
           name: installeryz-debug-apks
-          path: app/build/outputs/apk/debug/InstallerYZ-*-debug.apk
+          path: app/build/outputs/apk/debug/app-debug-*.apk
           retention-days: 7
+          if-no-files-found: error
