@@ -28,7 +28,7 @@ runs:
     - name: Accept SDK licenses
       shell: bash
       run: |
-        yes | ${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager --licenses
+        ${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager --licenses < <(yes)
     - name: Install SDK platforms and tools
       shell: bash
       run: |
