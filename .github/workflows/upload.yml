@@ -11,9 +11,12 @@ jobs:
   upload:
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
       actions: read
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
       - name: Validate triggering workflow run
         shell: bash
         run: |
