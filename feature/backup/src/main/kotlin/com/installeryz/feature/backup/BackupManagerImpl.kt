@@ -322,7 +322,13 @@ class BackupEngineImpl(
                         zipOut.putNextEntry(entry)
                         val input = FileInputStream(apkFile)
                         try {
-                            input.transferTo(zipOut)
+                            input.buffer().use { buffered ->
+                                val buffer = ByteArray(8192)
+                                var read: Int
+                                while (buffered.read(buffer).also { read = it } != -1) {
+                                    zipOut.write(buffer, 0, read)
+                                }
+                            }
                         } finally {
                             input.close()
                         }
@@ -338,7 +344,13 @@ class BackupEngineImpl(
                         zipOut.putNextEntry(entry)
                         val input = FileInputStream(splitFile)
                         try {
-                            input.transferTo(zipOut)
+                            input.buffer().use { buffered ->
+                                val buffer = ByteArray(8192)
+                                var read: Int
+                                while (buffered.read(buffer).also { read = it } != -1) {
+                                    zipOut.write(buffer, 0, read)
+                                }
+                            }
                         } finally {
                             input.close()
                         }
