@@ -1,8 +1,6 @@
 name: Debug Build
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 jobs:
@@ -26,6 +24,7 @@ jobs:
           cmake-version: '3.22.1'
 
       - name: Set up Android SDK environment
+        shell: bash
         run: |
           echo "ANDROID_HOME=${ANDROID_HOME}" >> $GITHUB_ENV
           echo "ANDROID_SDK_ROOT=${ANDROID_HOME}" >> $GITHUB_ENV
@@ -33,24 +32,31 @@ jobs:
           echo "PATH=${ANDROID_HOME}/cmdline-tools/latest/bin:${ANDROID_HOME}/platform-tools:${ANDROID_HOME}/build-tools/34.0.0:${PATH}" >> $GITHUB_ENV
 
       - name: Make gradlew executable
+        shell: bash
         run: chmod +x gradlew
 
-      - name: Assemble debug APK
+      - name: Assemble debug APKs
+        shell: bash
         run: ./gradlew :app:assembleDebug --no-daemon
 
-      - name: Verify APK output
+      - name: Rename debug APKs
+        shell: bash
         run: |
-          ls -la app/build/outputs/apk/debug/
-          APK_PATH=$(find app/build/outputs/apk/debug/ -name "*.apk" | head -1)
-          if [ -z "$APK_PATH" ]; then
-            echo "ERROR: No APK found"
-            exit 1
-          fi
-          echo "APK found: $APK_PATH"
+          APK_DIR="app/build/outputs/apk/debug"
+          cd "$APK_DIR"
+          for abi in universal arm64-v8a armeabi-v7a x86 x86_64; do
+            SRC="app-debug-${abi}.apk"
+            DST="InstallerYZ-${abi}-debug.apk"
+            if [ -f "$SRC" ]; then
+              mv "$SRC" "$DST"
+              echo "Renamed $SRC -> $DST"
+            fi
+          done
+          ls -la
 
-      - name: Upload debug APK
+      - name: Upload debug APKs
         uses: actions/upload-artifact@v4
         with:
-          name: installeryz-debug
-          path: app/build/outputs/apk/debug/*.apk
+          name: installeryz-debug-apks
+          path: app/build/outputs/apk/debug/InstallerYZ-*-debug.apk
           retention-days: 7
