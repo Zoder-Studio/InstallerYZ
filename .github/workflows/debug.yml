@@ -37,16 +37,25 @@ jobs:
 
       - name: Assemble debug APKs
         shell: bash
-        run: ./gradlew :app:assembleDebug --no-daemon
+        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
 
       - name: Verify debug APK outputs
-        shell: bash
-        run: find app/build/outputs/apk -type f -name '*.apk' -print
+        shell: bash |
+          echo "=== WORKING DIRECTORY ==="
+          pwd
+          echo "=== APK OUTPUT DIRECTORY ==="
+          if [ -d app/build/outputs/apk/debug ]; then
+            find app/build/outputs/apk/debug -type f -name '*.apk' -print | sort
+          else
+            echo "APK output directory does not exist"
+          fi
+          echo "=== ALL MODULE APK OUTPUTS ==="
+          find . -type f -path '*/build/outputs/apk/*' -name '*.apk' -print 2>/dev/null | sort
 
       - name: Upload debug APKs
         uses: actions/upload-artifact@v4
         with:
           name: installeryz-debug-apks
-          path: app/build/outputs/apk/debug/app-debug-*.apk
+          path: 'app/build/outputs/apk/debug/app-debug-*.apk'
           retention-days: 7
           if-no-files-found: error
