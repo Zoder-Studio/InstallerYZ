@@ -1,8 +1,9 @@
-name: Upload Release APKs
+name: Upload APK Artifacts
 
 on:
   workflow_run:
     workflows:
+      - "Debug Build"
       - "Release Build"
     types:
       - completed
@@ -25,19 +26,12 @@ jobs:
           RUN_WORKFLOW="${{ github.event.workflow_run.name }}"
           RUN_ID="${{ github.event.workflow_run.id }}"
           RUN_SHA="${{ github.event.workflow_run.head_sha }}"
-          RUN_REF="${{ github.event.workflow_run.head_branch }}"
 
           echo "Triggering workflow: $RUN_WORKFLOW"
           echo "Triggering run ID: $RUN_ID"
           echo "Triggering run SHA: $RUN_SHA"
-          echo "Triggering run ref: $RUN_REF"
           echo "Triggering run status: $RUN_STATUS"
           echo "Triggering run conclusion: $RUN_CONCLUSION"
-
-          if [ "$RUN_WORKFLOW" != "Release Build" ]; then
-            echo "::error::Unexpected workflow: $RUN_WORKFLOW. Expected 'Release Build'."
-            exit 1
-          fi
 
           if [ "$RUN_STATUS" != "completed" ]; then
             echo "::error::Triggering workflow run is not completed (status: $RUN_STATUS)."
@@ -51,67 +45,97 @@ jobs:
 
           echo "Triggering workflow run validation passed."
 
-      - name: Validate version tag
+      - name: Determine artifact name and route
         shell: bash
         run: |
-          TAG=""
-          RUN_SHA="${{ github.event.workflow_run.head_sha }}"
+          RUN_WORKFLOW="${{ github.event.workflow_run.name }}"
 
-          # Try to get tag from git describe
-          if git describe --tags --exact-match "$RUN_SHA" >/dev/null 2>&1; then
-            TAG=$(git describe --tags --exact-match "$RUN_SHA")
-            echo "Tag from git describe: $TAG"
+          if [ "$RUN_WORKFLOW" = "Build Debug APK" ] || [ "$RUN_WORKFLOW" = "Debug Build" ]; then
+            echo "ARTIFACT_NAME=installeryz-debug-apks" >> $GITHUB_ENV
+            echo "ARTIFACT_TYPE=debug" >> $GITHUB_ENV
+            echo "Workflow is Debug build - will upload debug APK artifact"
+          elif [ "$RUN_WORKFLOW" = "Release Build" ]; then
+            echo "ARTIFACT_NAME=installeryz-release-apks" >> $GITHUB_ENV
+            echo "ARTIFACT_TYPE=release" >> $GITHUB_ENV
+            echo "Workflow is Release build - will upload release APK artifact"
           else
-            echo "::warning::git describe did not find an exact tag for SHA: $RUN_SHA"
+            echo "::error::Unexpected workflow: $RUN_WORKFLOW. Expected 'Build Debug APK', 'Debug Build', or 'Release Build'."
+            exit 1
           fi
 
-          # Fallback: try head_branch
-          if [ -z "$TAG" ]; then
-            RUN_REF="${{ github.event.workflow_run.head_branch }}"
-            if [ -n "$RUN_REF" ] && echo "$RUN_REF" | grep -qE '^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$'; then
-              TAG="${RUN_REF#refs/tags/}"
-              echo "Tag from head_branch: $TAG"
+      - name: Validate version tag (release workflows only)
+        shell: bash
+        run: |
+          if [ "${{ env.ARTIFACT_TYPE }}" = "release" ]; then
+            RUN_SHA="${{ github.event.workflow_run.head_sha }}"
+
+            # Try to get tag from git describe
+            TAG=""
+            if git describe --tags --exact-match "$RUN_SHA" >/dev/null 2>&1; then
+              TAG=$(git describe --tags --exact-match "$RUN_SHA")
+              echo "Tag from git describe: $TAG"
             fi
+
+            # Fallback: try head_branch
+            if [ -z "$TAG" ]; then
+              RUN_REF="${{ github.event.workflow_run.head_branch }}"
+              if [ -n "$RUN_REF" ] && echo "$RUN_REF" | grep -qE '^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$'; then
+                TAG="${RUN_REF#refs/tags/}"
+                echo "Tag from head_branch: $TAG"
+              fi
+            fi
+
+            if [ -z "$TAG" ]; then
+              echo "::error::Could not determine version tag from triggering workflow run."
+              exit 1
+            fi
+
+            if ! echo "$TAG" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+              echo "::error::Tag '$TAG' does not match required format v*.*.* (e.g., v1.0.0)."
+              exit 1
+            fi
+
+            echo "TAG=$TAG" >> $GITHUB_ENV
+            echo "Validated version tag: $TAG"
+          else
+            echo "Workflow type is debug - skipping tag validation"
           fi
 
-          if [ -z "$TAG" ]; then
-            echo "::error::Could not determine version tag from triggering workflow run."
-            exit 1
-          fi
-
-          if ! echo "$TAG" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
-            echo "::error::Tag '$TAG' does not match required format v*.*.* (e.g., v1.0.0)."
-            exit 1
-          fi
-
-          echo "TAG=$TAG" >> $GITHUB_ENV
-          echo "Validated version tag: $TAG"
-
-      - name: Download release APK artifact
+      - name: Download APK artifact
         uses: actions/download-artifact@v4
         with:
-          name: installeryz-release-apks
+          name: ${{ env.ARTIFACT_NAME }}
           run-id: ${{ github.event.workflow_run.id }}
-          path: release-apks
+          path: apk-artifacts
 
       - name: Verify downloaded APKs
         shell: bash
         run: |
-          APK_COUNT=$(find release-apks -type f -name '*.apk' 2>/dev/null | wc -l)
+          APK_COUNT=$(find apk-artifacts -type f -name '*.apk' 2>/dev/null | wc -l)
           echo "Found $APK_COUNT APK file(s)"
           if [ "$APK_COUNT" -eq 0 ]; then
             echo "::error::No APK files found in downloaded artifact."
             exit 1
           fi
-          find release-apks -type f -name '*.apk' -print
-          find release-apks -type f -name '*.apk' -exec test -s {} \; -print
+          find apk-artifacts -type f -name '*.apk' -print
+          find apk-artifacts -type f -name '*.apk' -exec test -s {} \; -print
+
+      - name: Upload debug APKs as workflow artifact
+        if: ${{ env.ARTIFACT_TYPE == 'debug' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: installeryz-debug-apks
+          path: 'apk-artifacts/*.apk'
+          retention-days: 7
+          if-no-files-found: error
 
       - name: Create or update GitHub Release
+        if: ${{ env.ARTIFACT_TYPE == 'release' }}
         uses: softprops/action-gh-release@v1
         with:
           tag_name: ${{ env.TAG }}
           name: ${{ env.TAG }}
-          files: release-apks/*.apk
+          files: 'apk-artifacts/*.apk'
           make_latest: true
           fail_on_unmatched_files: true
         env:

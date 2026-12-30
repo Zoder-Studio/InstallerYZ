@@ -40,7 +40,8 @@ jobs:
         run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
 
       - name: Verify debug APK outputs
-        shell: bash |
+        shell: bash
+        run: |
           echo "=== WORKING DIRECTORY ==="
           pwd
           echo "=== APK OUTPUT DIRECTORY ==="
