@@ -14,32 +14,22 @@ jobs:
     permissions:
       actions: read
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Check if debug workflow
+      - name: Identify triggering workflow
         shell: bash
         run: |
           RUN_WORKFLOW="${{ github.event.workflow_run.name }}"
-          if [ "$RUN_WORKFLOW" != "Debug Build" ] && [ "$RUN_WORKFLOW" != "Build Debug APK" ]; then
-            echo "Not a debug workflow, skipping."
-            exit 0
-          fi
-          echo "Debug workflow detected, proceeding."
-
-      - name: Validate triggering workflow run
-        env:
-          RUN_STATUS_VAR: '${{ github.event.workflow_run.status }}'
-          RUN_CONCLUSION_VAR: '${{ github.event.workflow_run.conclusion }}'
-          RUN_ID_VAR: '${{ github.event.workflow_run.id }}'
-        shell: bash
-        run: |
-          RUN_STATUS="$RUN_STATUS_VAR"
-          RUN_CONCLUSION="$RUN_CONCLUSION_VAR"
-          RUN_ID="$RUN_ID_VAR"
-          echo "Triggering workflow run ID $RUN_ID"
+          RUN_ID="${{ github.event.workflow_run.id }}"
+          RUN_STATUS="${{ github.event.workflow_run.status }}"
+          RUN_CONCLUSION="${{ github.event.workflow_run.conclusion }}"
+          echo "Triggering workflow: $RUN_WORKFLOW"
+          echo "Triggering run ID: $RUN_ID"
           echo "Triggering run status: $RUN_STATUS"
           echo "Triggering run conclusion: $RUN_CONCLUSION"
+
+          if [ "$RUN_WORKFLOW" != "Debug Build" ]; then
+            echo "Not a debug workflow, skipping upload-debug job."
+            exit 0
+          fi
 
           if [ "$RUN_STATUS" != "completed" ]; then
             echo "::error::Triggering workflow run is not completed (status: $RUN_STATUS)."
@@ -47,11 +37,14 @@ jobs:
           fi
 
           if [ "$RUN_CONCLUSION" != "success" ]; then
-            echo "::error::Triggering workflow run did not succeed (conclusion: $RUN_CONCLUSION)."
+            echo "::error::Triggering debug workflow run did not succeed (conclusion: $RUN_CONCLUSION)."
             exit 1
           fi
 
           echo "Debug workflow run validation passed."
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
       - name: Download debug APK artifact
         uses: actions/download-artifact@v4
@@ -62,13 +55,13 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: apk-artifacts
 
-      - name: Verify downloaded APKs
+      - name: Verify downloaded debug APKs
         shell: bash
         run: |
           APK_COUNT=$(find apk-artifacts -type f -name '*.apk' 2>/dev/null | wc -l)
           echo "Found $APK_COUNT APK file(s)"
           if [ "$APK_COUNT" -eq 0 ]; then
-            echo "::error::No APK files found in downloaded artifact."
+            echo "::error::No APK files found in downloaded debug artifact."
             exit 1
           fi
           find apk-artifacts -type f -name '*.apk' -print
@@ -88,39 +81,22 @@ jobs:
       contents: write
       actions: read
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Check if release workflow
+      - name: Identify triggering workflow
         shell: bash
         run: |
           RUN_WORKFLOW="${{ github.event.workflow_run.name }}"
-          if [ "$RUN_WORKFLOW" != "Release Build" ]; then
-            echo "Not a release workflow, skipping."
-            exit 0
-          fi
-          echo "Release workflow detected, proceeding."
-
-      - name: Validate triggering workflow run
-        env:
-          RUN_STATUS_VAR: '${{ github.event.workflow_run.status }}'
-          RUN_CONCLUSION_VAR: '${{ github.event.workflow_run.conclusion }}'
-          RUN_WORKFLOW_VAR: "${{ github.event.workflow_run.name }}"
-          RUN_ID_VAR: "${{ github.event.workflow_run.id }}"
-          RUN_SHA_VAR: "${{ github.event.workflow_run.head_sha }}"
-        shell: bash
-        run: |
-          RUN_STATUS="$RUN_STATUS_VAR"
-          RUN_CONCLUSION="$RUN_CONCLUSION_VAR"
-          RUN_WORKFLOW="$RUN_WORKFLOW_VAR"
-          RUN_ID="$RUN_ID_VAR"
-          RUN_SHA="$RUN_SHA_VAR"
-
+          RUN_ID="${{ github.event.workflow_run.id }}"
+          RUN_STATUS="${{ github.event.workflow_run.status }}"
+          RUN_CONCLUSION="${{ github.event.workflow_run.conclusion }}"
           echo "Triggering workflow: $RUN_WORKFLOW"
           echo "Triggering run ID: $RUN_ID"
-          echo "Triggering run SHA: $RUN_SHA"
           echo "Triggering run status: $RUN_STATUS"
           echo "Triggering run conclusion: $RUN_CONCLUSION"
+
+          if [ "$RUN_WORKFLOW" != "Release Build" ]; then
+            echo "Not a release workflow, skipping upload-release job."
+            exit 0
+          fi
 
           if [ "$RUN_STATUS" != "completed" ]; then
             echo "::error::Triggering workflow run is not completed (status: $RUN_STATUS)."
@@ -128,58 +104,58 @@ jobs:
           fi
 
           if [ "$RUN_CONCLUSION" != "success" ]; then
-            echo "::error::Triggering workflow run did not succeed (conclusion: $RUN_CONCLUSION)."
+            echo "::error::Triggering release workflow run did not succeed (conclusion: $RUN_CONCLUSION)."
             exit 1
           fi
 
-          echo "Triggering workflow run validation passed."
+          echo "Release workflow run validation passed."
 
-      - name: Validate version tag
-        env:
-          RUN_SHA_VAR: "${{ github.event.workflow_run.head_sha }}"
-          RUN_REF_VAR: "${{ github.event.workflow_run.head_branch }}"
-          GITHUB_REPO_VAR: "${{ github.repository }}"
+      - name: Checkout repository at triggering commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Fetch all tags
         shell: bash
         run: |
-          TAG=""
-          RUN_SHA="$RUN_SHA_VAR"
-          RUN_REF="$RUN_REF_VAR"
+          git fetch --tags --force
+          echo "Tags fetched."
 
-          # Method 1: Check head_branch for tag reference
-          if [ -n "$RUN_REF" ]; then
-            CANDIDATE="${RUN_REF#refs/tags/}"
-            if echo "$CANDIDATE" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
-              TAG="$CANDIDATE"
-              echo "Tag from head_branch: $TAG"
-            fi
-          fi
+      - name: Resolve version tag for triggering commit
+        shell: bash
+        run: |
+          RUN_SHA="${{ github.event.workflow_run.head_sha }}"
+          echo "Resolving version tag for commit: $RUN_SHA"
 
-          # Method 2: Use GitHub API to list tags pointing to the commit SHA
-          if [ -z "$TAG" ]; then
-            echo "head_branch did not contain a valid tag ref, querying GitHub API..."
-            TAGS=$(gh api "/repos/${GITHUB_REPO_VAR}/commits/${RUN_SHA}/tags" --jq '.[].name' 2>/dev/null || true)
-            if [ -n "$TAGS" ]; then
-              echo "Tags pointing to commit $RUN_SHA:"
-              echo "$TAGS"
-              VERSION_TAGS=$(echo "$TAGS" | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true)
-              TAG_COUNT=$(echo "$VERSION_TAGS" | grep -cE '^v[0-9]+\.[0-9]+\.[0-9]+$' 2>/dev/null || echo 0)
-              if [ "$TAG_COUNT" -eq 1 ]; then
-                TAG=$(echo "$VERSION_TAGS" | head -1)
-                echo "Tag from API: $TAG"
-              elif [ "$TAG_COUNT" -gt 1 ]; then
-                echo "::error::Multiple version tags point to commit $RUN_SHA: $VERSION_TAGS"
-                exit 1
-              fi
-            fi
-          fi
+          # Find all tags that point exactly at the triggering commit SHA
+          MATCHING_TAGS=$(git tag --points-at "$RUN_SHA" 2>/dev/null || true)
 
-          if [ -z "$TAG" ]; then
-            echo "::error::Could not determine version tag from triggering workflow run."
+          if [ -z "$MATCHING_TAGS" ]; then
+            echo "::error::No tags point to commit $RUN_SHA. A release requires a version tag (vX.Y.Z) on the triggering commit."
             exit 1
           fi
 
+          echo "Tags pointing to commit $RUN_SHA:"
+          echo "$MATCHING_TAGS"
+
+          # Filter for valid version tags matching vX.Y.Z
+          VERSION_TAGS=$(echo "$MATCHING_TAGS" | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true)
+
+          if [ -z "$VERSION_TAGS" ]; then
+            echo "::error::No valid version tags (vX.Y.Z) point to commit $RUN_SHA. Matching tags were: $MATCHING_TAGS"
+            exit 1
+          fi
+
+          TAG_COUNT=$(echo "$VERSION_TAGS" | grep -cE '^v[0-9]+\.[0-9]+\.[0-9]+$' 2>/dev/null || echo 0)
+
+          if [ "$TAG_COUNT" -gt 1 ]; then
+            echo "::error::Multiple version tags point to commit $RUN_SHA: $VERSION_TAGS. Ambiguous tag resolution is not allowed."
+            exit 1
+          fi
+
+          TAG=$(echo "$VERSION_TAGS" | head -1)
+          echo "Resolved version tag: $TAG"
           echo "TAG=$TAG" >> $GITHUB_ENV
-          echo "Validated version tag: $TAG"
 
       - name: Download release APK artifact
         uses: actions/download-artifact@v4
@@ -190,13 +166,13 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: apk-artifacts
 
-      - name: Verify downloaded APKs
+      - name: Verify downloaded release APKs
         shell: bash
         run: |
           APK_COUNT=$(find apk-artifacts -type f -name '*.apk' 2>/dev/null | wc -l)
           echo "Found $APK_COUNT APK file(s)"
           if [ "$APK_COUNT" -eq 0 ]; then
-            echo "::error::No APK files found in downloaded artifact."
+            echo "::error::No APK files found in downloaded release artifact."
             exit 1
           fi
           find apk-artifacts -type f -name '*.apk' -print
